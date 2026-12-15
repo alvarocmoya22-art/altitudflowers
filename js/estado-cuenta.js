@@ -641,7 +641,7 @@ async function autofillInvoiceFromPdf(file) {
 async function postEstadoCuenta(action, record, pdf) {
   const endpoint = ALTITUD.estadoCuentaUrl || ALTITUD.appsScriptUrl;
   if (!endpoint) throw new Error('Falta configurar la URL de Apps Script en js/config.js');
-  const user = window.ALTITUD_PERMISOS ? ALTITUD_PERMISOS.getCurrentUser() : {};
+  const user = usuarioParaApi();
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'text/plain;charset=utf-8' },

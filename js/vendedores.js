@@ -5,7 +5,7 @@ let stockRows = [];
 let stockData = null;
 
 function loginOk() {
-  return sessionStorage.getItem('altitudSellerAccess') === '1';
+  return !!(window.ALTITUD_AUTH && ALTITUD_AUTH.sesion());
 }
 
 function showApp() {
@@ -315,28 +315,14 @@ async function sendPendingSale(record) {
 }
 
 async function initVendedores() {
-  if ($('loginForm')) $('loginForm').addEventListener('submit', event => {
-    event.preventDefault();
-    const user = text($('user').value).toUpperCase();
-    const pin = text($('pin').value);
-    if (ALTITUD.sellerUsers[user] === pin) {
-      sessionStorage.setItem('altitudSellerAccess', '1');
-      showApp();
-      loadVendedores();
-    } else {
-      $('loginError').style.display = 'block';
-    }
-  });
-
-  if (loginOk()) {
-    showApp();
-    loadVendedores();
+  if (!loginOk()) {
+    ALTITUD_AUTH.exigirSesion();
+    return;
   }
+  showApp();
+  loadVendedores();
 
-  $('logoutBtn')?.addEventListener('click', () => {
-    sessionStorage.removeItem('altitudSellerAccess');
-    location.reload();
-  });
+  $('logoutBtn')?.addEventListener('click', () => ALTITUD_AUTH.cerrarSesion());
   $('refreshBtn')?.addEventListener('click', loadVendedores);
   $('saleVariedad')?.addEventListener('change', () => {
     updateMeasureOptions();

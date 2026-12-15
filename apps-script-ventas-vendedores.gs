@@ -3,7 +3,7 @@ const QUALITY_CUTOVER_DATE = '2026-08-20';
 const FACTURAS_DRIVE_FOLDER_ID = '';
 const FACTURAS_DRIVE_FOLDER_NAME = 'Altitud Flowers - Facturas';
 const HEADERS_BY_SHEET = {
-  USUARIOS: ['id_usuario','nombre','correo','rol','estado','fecha_registro'],
+  USUARIOS: ['id_usuario','usuario','nombre','correo','rol','estado','clave_hash','ultimo_acceso','fecha_registro'],
   PRODUCCION_CAMPO: ['id_produccion','fecha','semana','siembra','cama','variedad','tallos_cortados','responsable','estado','observaciones','creado_en','origen','lote','turno'],
   POSCOSECHA: ['id_poscosecha','fecha','semana','variedad','categoria','tallos_procesados','tallos_70','tallos_60','tallos_55','tallos_50','nacional','basura','aprovechamiento_pct','descarte_pct','responsable','observaciones','creado_en','origen','estado','minutos_trabajados'],
   CONTROL_CALIDAD: ['id_control_calidad','clave_control','id_poscosecha','ids_poscosecha','fecha_proceso','fecha_control','semana','variedad','categoria','procesadora','procesadoras','registros_procesados','tallos_declarados','tallos_70_aprobados','tallos_60_aprobados','tallos_55_aprobados','tallos_50_aprobados','nacional_aprobado','tallos_aprobados','tallos_rechazados','estado_calidad','controlador','motivo_rechazo','observaciones','creado_en','actualizado_en','origen'],
@@ -59,6 +59,15 @@ function doPost(e) {
   try {
     const payload = JSON.parse((e && e.postData && e.postData.contents) || '{}');
     const sheetName = String(payload.sheet || 'VENTAS_VENDEDORES').toUpperCase();
+    if (payload.action === 'login') {
+      return json_(iniciarSesion_(payload.usuario, payload.clave));
+    }
+    if (payload.action === 'guardarUsuario') {
+      return json_(guardarUsuario_(payload.record || {}, payload.user || {}));
+    }
+    if (payload.action === 'cambiarClave') {
+      return json_(cambiarClave_(payload.usuario, payload.claveActual, payload.claveNueva, payload.user || {}));
+    }
     if (payload.action === 'registrarFactura') {
       return json_(registrarFacturaFinanzas_(payload.record || {}, payload.pdf, payload.driveFolderId, payload.user || {}));
     }
@@ -490,7 +499,150 @@ function financeId_(prefix) {
   return prefix + '-' + Date.now() + '-' + Math.floor(Math.random() * 1000);
 }
 
+// ---------------------------------------------------------------------------
+// Sesiones y credenciales
+//
+// El secreto NO va escrito aqui: este archivo vive en un repositorio publico.
+// Se guarda en las propiedades del script, que no son publicas, y se genera
+// solo la primera vez. Si alguna vez lo borras, todas las claves dejan de
+// servir y hay que volver a asignarlas.
+// ---------------------------------------------------------------------------
+const SESION_HORAS = 12;
+
+function secretoSesiones_() {
+  const props = PropertiesService.getScriptProperties();
+  let secreto = props.getProperty('ALTITUD_SESION_SECRETO');
+  if (!secreto) {
+    secreto = Utilities.getUuid() + Utilities.getUuid();
+    props.setProperty('ALTITUD_SESION_SECRETO', secreto);
+  }
+  return secreto;
+}
+
+function sha256_(texto) {
+  return Utilities.base64Encode(
+    Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(texto), Utilities.Charset.UTF_8));
+}
+
+// La clave nunca se guarda: se guarda su huella. Lleva el usuario adentro para
+// que dos personas con la misma clave no tengan la misma huella.
+function hashClave_(usuario, clave) {
+  return sha256_(String(usuario).toLowerCase() + '|' + String(clave) + '|' + secretoSesiones_());
+}
+
+function crearToken_(usuario, rol) {
+  const expira = Date.now() + SESION_HORAS * 3600 * 1000;
+  const base = String(usuario).toLowerCase() + '|' + rol + '|' + expira;
+  return Utilities.base64EncodeWebSafe(base + '|' + sha256_(base + '|' + secretoSesiones_()));
+}
+
+function verificarToken_(token) {
+  if (!token) return null;
+  let crudo = '';
+  try {
+    crudo = Utilities.newBlob(Utilities.base64DecodeWebSafe(String(token))).getDataAsString();
+  } catch (err) {
+    return null;
+  }
+  const partes = crudo.split('|');
+  if (partes.length !== 4) return null;
+  const base = partes[0] + '|' + partes[1] + '|' + partes[2];
+  if (sha256_(base + '|' + secretoSesiones_()) !== partes[3]) return null;
+  if (Number(partes[2]) < Date.now()) return null;
+  return { usuario: partes[0], rol: String(partes[1]).toUpperCase() };
+}
+
+function hojaUsuarios_() {
+  const sheet = getSheet_('USUARIOS', HEADERS_BY_SHEET.USUARIOS);
+  const headers = getWritableHeaders_(sheet, HEADERS_BY_SHEET.USUARIOS);
+  const lastRow = sheet.getLastRow();
+  const values = lastRow > 1 ? sheet.getRange(2, 1, lastRow - 1, headers.length).getValues() : [];
+  return { sheet: sheet, headers: headers, values: values, col: function (nombre) { return headers.indexOf(nombre); } };
+}
+
+function iniciarSesion_(usuario, clave) {
+  const nombreUsuario = String(usuario || '').trim().toLowerCase();
+  if (!nombreUsuario || !String(clave || '')) throw new Error('Escribe tu usuario y tu clave');
+  const u = hojaUsuarios_();
+  for (let i = 0; i < u.values.length; i++) {
+    const fila = u.values[i];
+    if (String(fila[u.col('usuario')] || '').trim().toLowerCase() !== nombreUsuario) continue;
+    if (String(fila[u.col('estado')] || 'ACTIVO').toUpperCase() === 'INACTIVO') throw new Error('Usuario inactivo. Habla con gerencia.');
+    if (String(fila[u.col('clave_hash')] || '') !== hashClave_(nombreUsuario, clave)) break;
+    const rol = String(fila[u.col('rol')] || 'GERENCIA').toUpperCase();
+    u.sheet.getRange(i + 2, u.col('ultimo_acceso') + 1).setValue(new Date());
+    return {
+      ok: true,
+      token: crearToken_(nombreUsuario, rol),
+      horas: SESION_HORAS,
+      usuario: {
+        usuario: nombreUsuario,
+        nombre: String(fila[u.col('nombre')] || ''),
+        rol: rol,
+        correo: String(fila[u.col('correo')] || '')
+      }
+    };
+  }
+  // El mismo mensaje exista o no el usuario, para no delatar quien tiene cuenta.
+  throw new Error('Usuario o clave incorrectos');
+}
+
+function guardarUsuario_(record, user) {
+  const sesion = verificarToken_(user && user.token);
+  if (!sesion || sesion.rol !== 'GERENCIA') throw new Error('Solo gerencia puede administrar usuarios');
+  const u = hojaUsuarios_();
+  const nombreUsuario = String(record.usuario || '').trim().toLowerCase();
+  if (!nombreUsuario) throw new Error('Falta el nombre de usuario');
+  if (!/^[a-z0-9._-]{3,20}$/.test(nombreUsuario)) throw new Error('El usuario admite de 3 a 20 letras, numeros, punto, guion o guion bajo');
+  let fila = -1;
+  for (let i = 0; i < u.values.length; i++) {
+    if (String(u.values[i][u.col('usuario')] || '').trim().toLowerCase() === nombreUsuario) { fila = i + 2; break; }
+  }
+  const esNuevo = fila < 2;
+  if (esNuevo && !String(record.clave || '')) throw new Error('Un usuario nuevo necesita clave');
+  if (record.clave && String(record.clave).length < 4) throw new Error('La clave debe tener al menos 4 caracteres');
+  const datos = esNuevo ? new Array(u.headers.length).fill('') : u.values[fila - 2].slice();
+  if (esNuevo) {
+    datos[u.col('id_usuario')] = 'U-' + Date.now();
+    datos[u.col('fecha_registro')] = new Date();
+  }
+  datos[u.col('usuario')] = nombreUsuario;
+  if (record.nombre !== undefined) datos[u.col('nombre')] = String(record.nombre || '');
+  if (record.correo !== undefined) datos[u.col('correo')] = String(record.correo || '');
+  if (record.rol !== undefined) datos[u.col('rol')] = String(record.rol || 'GERENCIA').toUpperCase();
+  if (record.estado !== undefined) datos[u.col('estado')] = String(record.estado || 'ACTIVO').toUpperCase();
+  if (record.clave) datos[u.col('clave_hash')] = hashClave_(nombreUsuario, record.clave);
+  if (esNuevo) u.sheet.appendRow(datos);
+  else u.sheet.getRange(fila, 1, 1, u.headers.length).setValues([datos]);
+  return { ok: true, usuario: nombreUsuario, creado: esNuevo };
+}
+
+function cambiarClave_(usuario, claveActual, claveNueva, user) {
+  const sesion = verificarToken_(user && user.token);
+  if (!sesion) throw new Error('Tu sesion expiro. Vuelve a entrar.');
+  const objetivo = String(usuario || sesion.usuario || '').trim().toLowerCase();
+  const esGerencia = sesion.rol === 'GERENCIA';
+  if (!esGerencia && sesion.usuario !== objetivo) throw new Error('Solo puedes cambiar tu propia clave');
+  if (String(claveNueva || '').length < 4) throw new Error('La clave nueva debe tener al menos 4 caracteres');
+  const u = hojaUsuarios_();
+  for (let i = 0; i < u.values.length; i++) {
+    if (String(u.values[i][u.col('usuario')] || '').trim().toLowerCase() !== objetivo) continue;
+    // Gerencia puede reponer una clave olvidada; cada quien debe dar la suya.
+    if (!esGerencia && String(u.values[i][u.col('clave_hash')] || '') !== hashClave_(objetivo, claveActual)) {
+      throw new Error('La clave actual no coincide');
+    }
+    u.sheet.getRange(i + 2, u.col('clave_hash') + 1).setValue(hashClave_(objetivo, claveNueva));
+    return { ok: true, usuario: objetivo };
+  }
+  throw new Error('Usuario no encontrado');
+}
+
 function getRole_(user) {
+  // Si viene una sesion firmada, el rol sale de ahi y no de lo que diga el
+  // navegador. Sin token se mantiene el comportamiento anterior para no dejar
+  // fuera a las pantallas que todavia no piden login.
+  const sesion = verificarToken_(user && user.token);
+  if (sesion) return sesion.rol;
   const email = String(user.correo || Session.getActiveUser().getEmail() || '').toLowerCase();
   const spreadsheet = SpreadsheetApp.openById(SPREADSHEET_ID);
   let sheet = spreadsheet.getSheetByName('USUARIOS');

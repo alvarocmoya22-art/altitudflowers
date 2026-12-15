@@ -24,6 +24,23 @@ function renderAltitudNav(user=ALTITUD_PERMISOS.getCurrentUser()){
     }).join('');
     nav.innerHTML=html;
   });
+  pintarSesionEnBarra(user);
+}
+
+function pintarSesionEnBarra(user){
+  const sesion=window.ALTITUD_AUTH?ALTITUD_AUTH.sesion():null;
+  if(!sesion)return;
+  document.querySelectorAll('.sidebar').forEach(sidebar=>{
+    let pie=sidebar.querySelector('.sesion-pie');
+    if(!pie){
+      pie=document.createElement('div');
+      pie.className='source sesion-pie';
+      sidebar.appendChild(pie);
+    }
+    pie.innerHTML=`<span class="sesion-chip"><strong>${user.nombre||sesion.usuario}</strong> · ${user.rol}</span>`
+      +`<button class="btn small" type="button" data-cerrar-sesion style="width:100%;margin-top:8px">Salir</button>`;
+    pie.querySelector('[data-cerrar-sesion]').addEventListener('click',()=>ALTITUD_AUTH.cerrarSesion());
+  });
 }
 
 function setupAltitudSidebar(){
@@ -107,12 +124,7 @@ function setupAltitudSidebar(){
   });
   desktopQuery.addEventListener?.('change',syncSidebarState);
 }
-function hrefWithRole(href,user){
-  const role=(user?.rol||'GERENCIA').toUpperCase();
-  if(role==='GERENCIA')return href;
-  const separator=href.includes('?')?'&':'?';
-  return `${href}${separator}rol=${encodeURIComponent(role)}`;
-}
+function hrefWithRole(href){return href}
 document.addEventListener('DOMContentLoaded',async()=>{
   const user=await ALTITUD_PERMISOS.resolveCurrentUser();
   renderAltitudNav(user);

@@ -1829,3 +1829,15 @@ td .falta{
 .camas-grupo label:hover{border-color:var(--brand-olive)}
 .camas-grupo input{accent-color:var(--brand-olive);margin:0}
 .camas-grupo label:has(input:checked){background:#eff6e9;border-color:#d2dfc7;color:var(--brand-olive)}
+
+/* Pantalla de ingreso: tapa la pagina entera mientras no haya sesion */
+.login-overlay{position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;padding:20px;background:var(--bg,#f4f7f2);overflow:auto}
+.login-overlay .login-card{width:100%;max-width:380px;background:#fff;border:1px solid var(--border);border-radius:18px;padding:30px 28px;box-shadow:0 18px 50px rgba(23,32,22,.12)}
+.login-overlay .brand{font-family:Georgia,serif;font-size:26px;color:var(--brand-olive,#4f5c1d)}
+.login-overlay .brand-sub{color:var(--muted);font-size:13px;margin-bottom:20px}
+.login-overlay .field{margin-bottom:12px}
+.login-overlay .field label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:5px}
+.login-overlay .field input{width:100%}
+.login-overlay .message{margin-top:12px;font-size:12px;text-align:center}
+.sesion-chip{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.sesion-chip strong{color:var(--brand-olive,#4f5c1d)}
