@@ -256,11 +256,20 @@ function siguienteNumeroCaja() {
   return max + 1;
 }
 
+// Guardar tarda unos segundos contra el Apps Script. Sin este cerrojo, un doble
+// clic arranca la segunda caja antes de que la primera entre en CAJAS_ROWS, y
+// las dos se llevan el mismo numero. Paso real: dos cajas numero 1 el 15/12.
+let GUARDANDO_CAJA = false;
+
 async function guardarCaja() {
   const tipo = tipoCajaActual();
   const ocupacion = ocupacionCaja(tipo, CAJA_LINEAS);
+  if (GUARDANDO_CAJA) return;
   if (!CAJA_LINEAS.length) { setStatus('La caja esta vacia.'); return; }
   if (ocupacion.excede) { setStatus('No se guarda: la caja esta pasada de capacidad.'); return; }
+  GUARDANDO_CAJA = true;
+  const boton = $('guardarCajaBtn');
+  if (boton) boton.disabled = true;
 
   const ahora = new Date();
   const idCaja = `CJ-${Date.now()}`;
@@ -320,6 +329,9 @@ async function guardarCaja() {
     setStatus(`Caja ${numero} guardada: ${fmtInt(caja.tallos_total)} tallos en una ${tipo}.`);
   } catch (err) {
     setStatus(`No se pudo guardar la caja: ${err.message}`);
+  } finally {
+    GUARDANDO_CAJA = false;
+    pintarCajaEnArmado();
   }
 }
 
