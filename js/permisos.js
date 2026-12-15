@@ -1,7 +1,7 @@
 const ALTITUD_ROLES={
-  GERENCIA:['panel','produccion','poscosecha','control-calidad','rendimiento','cuarto-frio','vendedores','estado-cuenta','comparativo-proyeccion','clientes','reportes','configuracion'],
-  OPERADORA_PRODUCCION:['produccion','poscosecha','control-calidad','rendimiento','cuarto-frio'],
-  VENDEDOR:['vendedores','clientes','cuarto-frio'],
+  GERENCIA:['panel','produccion','poscosecha','control-calidad','rendimiento','cuarto-frio','armado-cajas','vendedores','estado-cuenta','comparativo-proyeccion','clientes','reportes','configuracion'],
+  OPERADORA_PRODUCCION:['produccion','poscosecha','control-calidad','rendimiento','cuarto-frio','armado-cajas'],
+  VENDEDOR:['vendedores','clientes','cuarto-frio','armado-cajas'],
   ADMINISTRACION:['estado-cuenta','clientes','reportes'],
   CLIENTE_STOCK:['cuarto-frio']
 };
@@ -12,6 +12,7 @@ const ALTITUD_MODULES=[
   {id:'control-calidad',label:'Control de calidad',href:'control-calidad.html'},
   {id:'rendimiento',label:'Rendimiento',href:'rendimiento-procesadoras.html'},
   {id:'cuarto-frio',label:'Cuarto frio',href:'cuarto-frio.html'},
+  {id:'armado-cajas',label:'Armado de cajas',href:'armado-cajas.html'},
   {id:'vendedores',label:'Vendedores',href:'vendedores.html'},
   {id:'estado-cuenta',label:'Estado de Cuenta',href:'estado-cuenta.html'},
   {id:'comparativo-proyeccion',label:'Comparativo Proyeccion',href:'comparativo-proyeccion.html'},

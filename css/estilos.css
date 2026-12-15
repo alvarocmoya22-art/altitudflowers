@@ -1431,8 +1431,8 @@ tbody tr:hover td{
   @page{size:A4 landscape;margin:12mm}
   body{background:#fff!important}
   body *{visibility:hidden!important}
-  #coldPrintReport,#coldPrintReport *{visibility:visible!important}
-  #coldPrintReport{display:block!important;position:absolute;inset:0;width:100%;padding:0}
+  #coldPrintReport,#coldPrintReport *,#cajasPrintReport,#cajasPrintReport *{visibility:visible!important}
+  #coldPrintReport,#cajasPrintReport{display:block!important;position:absolute;inset:0;width:100%;padding:0}
   .print-report{display:block!important}
   .sidebar,.module-hero,.kpis,.filters-panel,#alertasStockPanel,.panel:not(.print-section),.main::after{display:none!important}
   .shell,.main{display:block!important;width:100%!important;margin:0!important;padding:0!important}
@@ -1841,3 +1841,23 @@ td .falta{
 .login-overlay .message{margin-top:12px;font-size:12px;text-align:center}
 .sesion-chip{display:inline-flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
 .sesion-chip strong{color:var(--brand-olive,#4f5c1d)}
+
+
+/* Armado de cajas: barra de ocupacion y formulario de contenido */
+.caja-linea-form{align-items:end}
+.caja-linea-form .field button{width:100%}
+.caja-resumen{display:flex;flex-wrap:wrap;gap:20px;align-items:center;justify-content:space-between;margin:16px 0 8px;padding:14px 16px;border:1px solid var(--border);border-radius:14px;background:#fbfdf9}
+.caja-resumen-barra{flex:1 1 320px;min-width:260px}
+.caja-resumen-texto{margin-top:7px;font-size:14px;color:var(--brand-olive,#4f5c1d)}
+.caja-resumen-cifras{display:flex;gap:26px}
+.caja-resumen-cifras div{display:flex;flex-direction:column;gap:3px}
+.caja-resumen-cifras .label{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.caja-resumen-cifras strong{font-size:21px;color:var(--brand-olive,#4f5c1d)}
+.caja-barra{position:relative;height:16px;border-radius:999px;background:#e7ece2;overflow:hidden}
+.caja-barra span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#7d9a4a,#4f5c1d);transition:width .18s ease}
+.caja-barra.llena span{background:linear-gradient(90deg,#4f8f3f,#28632a)}
+.caja-barra.excede span{background:linear-gradient(90deg,#c9603a,#a83232)}
+/* .notice nace oculto en la hoja base; aqui si se tiene que ver */
+#cajaAvisos .notice{display:block;margin-bottom:10px}
+#cajaAvisos .notice.bad{background:#fbe9e9;border-color:#e6b9b9;color:#8d2929}
+#cajaAvisos .notice.warn{background:#fff7df;border-color:#efd28d;color:#745200}

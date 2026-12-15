@@ -1,7 +1,7 @@
 const APPS_SCRIPT_ESTADO_CUENTA_URL = '';
 const DRIVE_FOLDER_FACTURAS_ID = '';
 const APPS_SCRIPT_COMPARATIVO_PROYECCION_URL = '';
-window.ALTITUD={sheetId:'1QogpATp_-37gz23PAapTVsNHYNzo3XnnbFxflb0xKYo',appsScriptUrl:'https://script.google.com/macros/s/AKfycby7VHkZunuMMNjHe9dSzZ6ey1x8dRtf8C6GOC_UCCrAYIJRnn1l4IuxMGuS8ubnS-c7lA/exec',estadoCuentaUrl:APPS_SCRIPT_ESTADO_CUENTA_URL,comparativoProyeccionUrl:APPS_SCRIPT_COMPARATIVO_PROYECCION_URL,driveFolderFacturasId:DRIVE_FOLDER_FACTURAS_ID,variedades:['NEW RED','SPRING PEACH','GREEN XL'],medidasComerciales:['70','60','55','50'],tallosPorBunch:10,tallosPorAtadoNacional:20,qualityCutoverDate:'2026-08-20',camasPorSiembra:7,coldRoomStartDate:'2026-10-12',fieldFlowStartDate:'2026-10-12',diasCreditoCliente:45,sheets:{usuarios:'USUARIOS',produccion:'PRODUCCION_CAMPO',poscosecha:'POSCOSECHA',controlCalidad:'CONTROL_CALIDAD',rendimientoProcesadoras:'RENDIMIENTO_PROCESADORAS',cuartoFrio:'CUARTO_FRIO',ventas:'VENTAS_VENDEDORES',estadoCuenta:'ESTADO_CUENTA',ingresos:'INGRESOS',facturas:'FACTURAS',pagosClientes:'PAGOS_CLIENTES',proyeccion:'PROYECCION',proyeccionCosecha:'PROYECCION_COSECHA',comparativoProyeccion:'COMPARATIVO_PROYECCION',clientes:'CLIENTES',vendedores:'VENDEDORES',variedades:'VARIEDADES',precios:'PRECIOS',reportes:'REPORTES',configuracion:'CONFIGURACION',datosWeb:'DATOS_WEB'}};
+window.ALTITUD={sheetId:'1QogpATp_-37gz23PAapTVsNHYNzo3XnnbFxflb0xKYo',appsScriptUrl:'https://script.google.com/macros/s/AKfycby7VHkZunuMMNjHe9dSzZ6ey1x8dRtf8C6GOC_UCCrAYIJRnn1l4IuxMGuS8ubnS-c7lA/exec',estadoCuentaUrl:APPS_SCRIPT_ESTADO_CUENTA_URL,comparativoProyeccionUrl:APPS_SCRIPT_COMPARATIVO_PROYECCION_URL,driveFolderFacturasId:DRIVE_FOLDER_FACTURAS_ID,variedades:['NEW RED','SPRING PEACH','GREEN XL'],medidasComerciales:['70','60','55','50'],tallosPorBunch:10,tallosPorAtadoNacional:20,qualityCutoverDate:'2026-08-20',camasPorSiembra:7,coldRoomStartDate:'2026-10-12',fieldFlowStartDate:'2026-10-12',diasCreditoCliente:45,sheets:{usuarios:'USUARIOS',produccion:'PRODUCCION_CAMPO',poscosecha:'POSCOSECHA',controlCalidad:'CONTROL_CALIDAD',rendimientoProcesadoras:'RENDIMIENTO_PROCESADORAS',cuartoFrio:'CUARTO_FRIO',ventas:'VENTAS_VENDEDORES',estadoCuenta:'ESTADO_CUENTA',ingresos:'INGRESOS',facturas:'FACTURAS',pagosClientes:'PAGOS_CLIENTES',proyeccion:'PROYECCION',proyeccionCosecha:'PROYECCION_COSECHA',comparativoProyeccion:'COMPARATIVO_PROYECCION',clientes:'CLIENTES',vendedores:'VENDEDORES',variedades:'VARIEDADES',precios:'PRECIOS',reportes:'REPORTES',configuracion:'CONFIGURACION',datosWeb:'DATOS_WEB',tiposCaja:'TIPOS_CAJA',cajas:'CAJAS',cajasDetalle:'CAJAS_DETALLE'}};
 const $=id=>document.getElementById(id);
 const fmtInt=n=>new Intl.NumberFormat('es-EC',{maximumFractionDigits:0}).format(Number(n)||0);
 const fmtPct=n=>`${((Number(n)||0)*100).toFixed(1).replace('.',',')}%`;
@@ -35,7 +35,63 @@ function qualityGroupKey(fecha,variedad,categoria){const base=`${normalizarFecha
 function qualityPosIds(row){return text(row?.ids_poscosecha||row?.id_poscosecha).split('|').map(text).filter(Boolean)}
 function esMedidaComercial(medida){return ALTITUD.medidasComerciales.includes(normalizarMedida(medida))}
 function saleLooksNational(row){const tipo=text(row.tipo).toUpperCase(),obs=text(row.observaciones).toUpperCase(),medida=normalizarMedida(row.medida_cm||row.medida);if(tipo==='NACIONAL'||medida==='NACIONAL')return true;if(esMedidaComercial(medida))return false;return /\bNAC|\bNACIONAL|DESCARTE/.test(obs)||asNumber(row.precio_unitario)<=0.03}
-const ALTITUD_HB_CAPACITY={70:25,60:30,55:30,50:30};
+/* ===== Armado de cajas =====
+   Las capacidades van en TALLOS, igual que la lamina de Illusion, no en bunches.
+   Una caja puede llevar varias medidas a la vez: cada medida ocupa la fraccion
+   tallos/capacidad de esa medida, y la caja esta llena cuando la suma de esas
+   fracciones llega a 1. Asi 170 tallos de 60 (media HB) mas 190 de 55 (media HB)
+   llenan exactamente una HB. */
+const ALTITUD_TIPOS_CAJA_BASE=[
+  {tipo:'HB',nombre:'Half Box',largo_cm:103,ancho_cm:25,alto_cm:20,caps:{'70':300,'60':340,'55':380,'50':420}},
+  {tipo:'QB',nombre:'Quarter Box',largo_cm:103,ancho_cm:25,alto_cm:15,caps:{'70':150,'60':180,'55':180,'50':200}},
+  {tipo:'EB',nombre:'Eighth Box',largo_cm:103,ancho_cm:18,alto_cm:14,caps:{'70':100,'60':120,'55':140,'50':160}}
+];
+let ALTITUD_TIPOS_CAJA=ALTITUD_TIPOS_CAJA_BASE.map(t=>({...t,caps:{...t.caps}}));
+function tiposCaja(){return ALTITUD_TIPOS_CAJA}
+function tipoCaja(codigo){const c=text(codigo).toUpperCase();return ALTITUD_TIPOS_CAJA.find(t=>t.tipo===c)||null}
+function medidaDeCaja(valor){const m=normalizarMedida(valor);return esMedidaComercial(m)?m:''}
+function capacidadCaja(codigo,medida){const t=tipoCaja(codigo),m=medidaDeCaja(medida);return t&&m?asNumber(t.caps[m]):0}
+function bunchesPorCaja(codigo,medida){const cap=capacidadCaja(codigo,medida);return cap?Math.floor(cap/(ALTITUD.tallosPorBunch||10)):0}
+function dimensionesCaja(codigo){const t=tipoCaja(codigo);return t?`${fmtInt(t.largo_cm)} x ${fmtInt(t.ancho_cm)} x ${fmtInt(t.alto_cm)}`:''}
+function etiquetaTipoCaja(codigo){const t=tipoCaja(codigo);return t?`${t.tipo} (${dimensionesCaja(codigo)})`:text(codigo).toUpperCase()}
+function tallosDeLinea(linea={}){const directos=asNumber(linea.tallos);if(directos)return Math.max(0,directos);return Math.max(0,asNumber(linea.bunches))*(ALTITUD.tallosPorBunch||10)}
+// Ocupacion de una caja con varias medidas adentro. fraccion > 1 = se paso.
+function ocupacionCaja(codigo,lineas){
+  const porBunch=ALTITUD.tallosPorBunch||10;
+  const detalle=(lineas||[]).map(linea=>{
+    const medida=medidaDeCaja(linea.medida_cm||linea.medida),tallos=tallosDeLinea(linea),capacidad=capacidadCaja(codigo,medida);
+    return{...linea,medida,tallos,bunches:Math.ceil(tallos/porBunch),capacidad,fraccion:capacidad>0?tallos/capacidad:0,sinCapacidad:!capacidad&&tallos>0};
+  });
+  const fraccion=detalle.reduce((a,l)=>a+l.fraccion,0);
+  return{
+    tipo:text(codigo).toUpperCase(),
+    detalle,
+    fraccion,
+    libre:Math.max(0,1-fraccion),
+    excede:fraccion>1.000001,
+    sinCapacidad:detalle.some(l=>l.sinCapacidad),
+    tallos:detalle.reduce((a,l)=>a+l.tallos,0),
+    bunches:detalle.reduce((a,l)=>a+l.bunches,0)
+  };
+}
+// Cuantos tallos de una medida entran todavia en el espacio libre de la caja.
+function cupoRestanteCaja(codigo,lineas,medida){const cap=capacidadCaja(codigo,medida);return cap?Math.max(0,Math.floor(ocupacionCaja(codigo,lineas).libre*cap)):0}
+function cajasNecesarias(codigo,medida,tallos){const cap=capacidadCaja(codigo,medida);return cap>0?Math.ceil(Math.max(0,asNumber(tallos))/cap):0}
+function resumenLineasCaja(lineas){return(lineas||[]).map(l=>`${normalizarVariedad(l.variedad)} ${medidaLabel(l.medida_cm||l.medida)}${normalizarCategoria(l.categoria)?' '+normalizarCategoria(l.categoria):''}: ${fmtInt(tallosDeLinea(l))} tallos`).join(' | ')}
+// El catalogo vive en la hoja TIPOS_CAJA para poder agregar medidas de caja sin
+// tocar codigo. Si la hoja no existe todavia, se usa la lista base de arriba.
+function setTiposCajaDesdeHoja(rows){
+  const limpias=(rows||[]).map(row=>{
+    const tipo=text(row.tipo_caja||row.tipo).toUpperCase();
+    if(!tipo||text(row.estado).toUpperCase()==='INACTIVO')return null;
+    return{tipo,nombre:text(row.nombre)||tipo,largo_cm:asNumber(row.largo_cm),ancho_cm:asNumber(row.ancho_cm),alto_cm:asNumber(row.alto_cm),caps:{'70':asNumber(row.cap_70),'60':asNumber(row.cap_60),'55':asNumber(row.cap_55),'50':asNumber(row.cap_50)}};
+  }).filter(Boolean);
+  if(limpias.length)ALTITUD_TIPOS_CAJA=limpias;
+  return ALTITUD_TIPOS_CAJA;
+}
+async function cargarTiposCaja(){try{setTiposCajaDesdeHoja(await loadSheet(ALTITUD.sheets.tiposCaja))}catch(err){}return ALTITUD_TIPOS_CAJA}
+// Capacidad HB en bunches, derivada del catalogo. Se deja por compatibilidad.
+const ALTITUD_HB_CAPACITY={70:30,60:34,55:38,50:42};
 // El nacional no se despacha en cajas HB, sale en bunches sueltos. Aqui se
 // mira solo el tipo y la medida, no la heuristica de saleLooksNational, que
 // marcaria como nacional cualquier fila sin medida ni precio y le borraria
@@ -47,7 +103,7 @@ function tallosPorUnidadVenta(row={}){return ventaEnCajas(row)?(ALTITUD.tallosPo
 // guardado, porque los registros anteriores a octubre 2026 se guardaron con
 // bunches de 10 y mostrarian el doble de atados de los que realmente se entregaron.
 function unidadesDeVenta(row={}){const tallos=Math.max(0,asNumber(row.tallos));const porUnidad=tallosPorUnidadVenta(row);if(!ventaEnCajas(row))return Math.ceil(tallos/porUnidad);return Math.max(0,asNumber(row.bunches)||Math.ceil(tallos/porUnidad))}
-function shipmentPacking(row={}){const medida=normalizarMedida(row.medida_cm||row.medida),tallos=Math.max(0,asNumber(row.tallos)),bunches=unidadesDeVenta(row),tipoCaja=text(row.tipo_caja||'HB').toUpperCase(),bunchesPorCaja=Math.max(1,asNumber(row.bunches_por_caja)||ALTITUD_HB_CAPACITY[medida]||30),cajasEnviadas=Math.max(0,asNumber(row.cajas_enviadas)||Math.ceil(bunches/bunchesPorCaja)),cajasCompletas=Math.floor(bunches/bunchesPorCaja),bunchesSueltos=Math.max(0,bunches-(cajasCompletas*bunchesPorCaja));if(!ventaEnCajas(row))return{tipoCaja:'',bunchesPorCaja:0,cajasEnviadas:0,cajasCompletas:0,bunchesSueltos:bunches,bunches,tallos,enCajas:false};return{tipoCaja,bunchesPorCaja,cajasEnviadas,cajasCompletas,bunchesSueltos,bunches,tallos,enCajas:true}}
+function shipmentPacking(row={}){const medida=normalizarMedida(row.medida_cm||row.medida),tallos=Math.max(0,asNumber(row.tallos)),bunches=unidadesDeVenta(row),tipoCaja=text(row.tipo_caja||'HB').toUpperCase(),bunchesPorCajaReal=Math.max(1,asNumber(row.bunches_por_caja)||bunchesPorCaja(tipoCaja,medida)||ALTITUD_HB_CAPACITY[medida]||30),cajasEnviadas=Math.max(0,asNumber(row.cajas_enviadas)||Math.ceil(bunches/bunchesPorCajaReal)),cajasCompletas=Math.floor(bunches/bunchesPorCajaReal),bunchesSueltos=Math.max(0,bunches-(cajasCompletas*bunchesPorCajaReal));if(!ventaEnCajas(row))return{tipoCaja:'',bunchesPorCaja:0,cajasEnviadas:0,cajasCompletas:0,bunchesSueltos:bunches,bunches,tallos,enCajas:false};return{tipoCaja,bunchesPorCaja:bunchesPorCajaReal,cajasEnviadas,cajasCompletas,bunchesSueltos,bunches,tallos,enCajas:true}}
 function shipmentPackingLabel(row={}){const packing=shipmentPacking(row);if(packing.enCajas===false)return packing.bunches?`Sin caja (${fmtInt(packing.bunches)} atados de ${ALTITUD.tallosPorAtadoNacional||20})`:'Sin caja';if(!packing.cajasEnviadas)return'Sin cajas';const boxLabel=`${fmtInt(packing.cajasEnviadas)} ${packing.cajasEnviadas===1?'caja':'cajas'}`;if(!packing.bunchesSueltos)return boxLabel;const completeLabel=packing.cajasCompletas===1?'completa':'completas';return `${boxLabel} (${fmtInt(packing.cajasCompletas)} ${completeLabel} + ${fmtInt(packing.bunchesSueltos)} b.)`}
 function normalizeSales(rows){return(rows||[]).map(row=>{const tipo=text(row.tipo).toUpperCase(),medida=saleLooksNational(row)?'NACIONAL':normalizarMedida(row.medida_cm||row.medida),packing=shipmentPacking({...row,medida_cm:medida}),numeroFactura=text(row.numero_factura),estadoFacturacion=text(row.estado_facturacion||(numeroFactura?'FACTURADO':'PENDIENTE')).toUpperCase();return{id_venta:text(row.id_venta),fecha:normalizarFecha(row.fecha),hora:text(row.hora),vendedor:text(row.vendedor),cliente:text(row.cliente),variedad:normalizeVariety(row.variedad),medida_cm:medida,tipo:tipo||medida,bunches:packing.bunches,tallos:asNumber(row.tallos),precio_unitario:asNumber(row.precio_unitario),total_venta:asNumber(row.total_venta),tipo_caja:packing.tipoCaja,bunches_por_caja:packing.bunchesPorCaja,cajas_enviadas:packing.cajasEnviadas,numero_factura:numeroFactura,estado_facturacion:estadoFacturacion,facturado_en:text(row.facturado_en),estado:text(row.estado||'VENDIDO').toUpperCase(),observaciones:text(row.observaciones),creado_en:text(row.creado_en),origen:text(row.origen),pending:!!row.pending}}).filter(row=>row.variedad&&row.tallos&&row.estado!=='ANULADO'&&row.estado!=='ELIMINADO'&&row.observaciones!=='Prueba local de formulario')}
 function loadPendingSales(){try{return normalizeSales(JSON.parse(localStorage.getItem('altitudSalesRows')||'[]'))}catch(err){return[]}}

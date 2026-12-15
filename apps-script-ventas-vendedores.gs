@@ -19,12 +19,15 @@ const HEADERS_BY_SHEET = {
   FACTURAS: ['id_factura','fecha_emision','cliente','numero_factura','concepto','valor_total','valor_pagado','saldo_pendiente','estado','fecha_vencimiento','url_pdf_factura','ids_ventas','tallos_enviados','bunches_enviados','cajas_enviadas','detalle_envio','observacion'],
   PAGOS_CLIENTES: ['id_pago','fecha_pago','cliente','numero_factura','valor_pagado','forma_pago','observacion','fecha_registro'],
   REPORTES: ['fecha','indicador','categoria','valor','unidad','periodo','fuente','observaciones','actualizado_en','origen'],
-  CONFIGURACION: ['clave','valor','grupo','descripcion','estado','actualizado_en','origen','usuario','tipo','orden']
+  CONFIGURACION: ['clave','valor','grupo','descripcion','estado','actualizado_en','origen','usuario','tipo','orden'],
+  TIPOS_CAJA: ['id_tipo_caja','tipo_caja','nombre','largo_cm','ancho_cm','alto_cm','cap_70','cap_60','cap_55','cap_50','estado','observaciones','creado_en','origen'],
+  CAJAS: ['id_caja','numero_caja','fecha','tipo_caja','cliente','destino','tallos_total','bunches_total','ocupacion_pct','detalle','id_despacho','guia_remision','estado','responsable','observaciones','creado_en','origen'],
+  CAJAS_DETALLE: ['id_linea_caja','id_caja','numero_caja','fecha','tipo_caja','cliente','variedad','medida_cm','categoria','bunches','tallos','estado','creado_en','origen']
 };
 const ROLE_PERMISSIONS = {
   GERENCIA: Object.keys(HEADERS_BY_SHEET),
-  OPERADORA_PRODUCCION: ['PRODUCCION_CAMPO','POSCOSECHA','CONTROL_CALIDAD','RENDIMIENTO_PROCESADORAS','CUARTO_FRIO'],
-  VENDEDOR: ['VENTAS_VENDEDORES','CLIENTES','CUARTO_FRIO'],
+  OPERADORA_PRODUCCION: ['PRODUCCION_CAMPO','POSCOSECHA','CONTROL_CALIDAD','RENDIMIENTO_PROCESADORAS','CUARTO_FRIO','CAJAS','CAJAS_DETALLE'],
+  VENDEDOR: ['VENTAS_VENDEDORES','CLIENTES','CUARTO_FRIO','CAJAS','CAJAS_DETALLE'],
   ADMINISTRACION: ['ESTADO_CUENTA','INGRESOS','FACTURAS','PAGOS_CLIENTES','CLIENTES','REPORTES'],
   CLIENTE_STOCK: ['CUARTO_FRIO']
 };
@@ -109,7 +112,7 @@ function doPost(e) {
     if (sheetName === 'POSCOSECHA') {
       sincronizarRendimientoDesdePoscosecha_(record);
     }
-    return json_({ ok: true, sheet: sheetName, id: record.id_control_calidad || record.id_venta || record.id_produccion || record.id_poscosecha || record.id_rendimiento || record.id_cliente || '' });
+    return json_({ ok: true, sheet: sheetName, id: record.id_control_calidad || record.id_venta || record.id_produccion || record.id_poscosecha || record.id_rendimiento || record.id_cliente || record.id_caja || record.id_linea_caja || record.id_tipo_caja || '' });
   } catch (error) {
     return json_({ ok: false, error: String(error) });
   }
@@ -668,7 +671,7 @@ function canWrite_(role, sheetName) {
 
 
 function findRowById_(sheet, headers, record) {
-  const idFields = ['id_control_calidad','id_produccion','id_poscosecha','id_rendimiento','id_venta','id_cliente','id_movimiento','id_factura','id_pago','id_ingreso'];
+  const idFields = ['id_control_calidad','id_produccion','id_poscosecha','id_rendimiento','id_venta','id_cliente','id_movimiento','id_factura','id_pago','id_ingreso','id_caja','id_linea_caja','id_tipo_caja'];
   const idField = idFields.find(function(field) { return headers.indexOf(field) >= 0 && record[field]; });
   if (!idField) return -1;
   const idColumn = headers.indexOf(idField) + 1;

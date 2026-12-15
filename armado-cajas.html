@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Altitud Flowers | Armado de cajas</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261001">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilos.css?v=20261215-cajas">
+  <script src="data/local-data.js?v=20260616-postcosecha"></script>
+  <script src="js/config.js?v=20261215-cajas"></script>
+  <script src="js/auth.js?v=20261215-cajas"></script>
+  <script src="js/permisos.js?v=20261215-cajas"></script>
+  <script src="js/nav.js?v=20261215-cajas"></script>
+  <script src="js/armado-cajas.js?v=20261215-cajas" defer></script>
+</head>
+<body data-module="armado-cajas" class="module-page module-boxes">
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">Altitud Flowers</div>
+      <div class="brand-sub">Armado de cajas</div>
+      <nav class="nav"></nav>
+      <div class="source">Una caja puede llevar varias medidas. La capacidad va en tallos.</div>
+    </aside>
+
+    <main class="main">
+      <section class="module-hero">
+        <div>
+          <div class="module-eyebrow">Armado de cajas</div>
+          <h1>Que va en cada caja</h1>
+          <div class="subtitle">Arma la caja mezclando medidas, mira cuanto espacio queda y deja registrado el contenido para la guia de remision.</div>
+        </div>
+        <div class="actions">
+          <button class="btn" id="imprimirCajasBtn" type="button">Imprimir detalle</button>
+          <div class="status" id="status">Cargando...</div>
+        </div>
+      </section>
+
+      <section class="print-report" id="cajasPrintReport" aria-label="Detalle imprimible de cajas"></section>
+
+      <section class="kpis">
+        <div class="card kpi"><div class="label">Cajas armadas</div><div class="value" id="kCajas">-</div></div>
+        <div class="card kpi"><div class="label">Tallos empacados</div><div class="value" id="kTallosEmpacados">-</div></div>
+        <div class="card kpi"><div class="label">Bunches empacados</div><div class="value" id="kBunchesEmpacados">-</div></div>
+        <div class="card kpi"><div class="label">Por tipo de caja</div><div class="value" id="kPorTipo">-</div></div>
+        <div class="card kpi"><div class="label">Ocupacion promedio</div><div class="value" id="kOcupacion">-</div></div>
+      </section>
+
+      <section class="card panel" id="panelArmado">
+        <div class="section-heading">
+          <div><h3>Armar una caja</h3><p>Elige el tipo de caja y ve agregando bunches. Puedes mezclar medidas: la barra te dice cuanto llevas de la caja.</p></div>
+          <button class="btn" id="limpiarCajaBtn" type="button">Vaciar caja</button>
+        </div>
+
+        <div class="form-grid">
+          <div class="field"><label for="cajaFecha">Fecha</label><input id="cajaFecha" type="date"></div>
+          <div class="field"><label for="cajaTipo">Tipo de caja</label><select id="cajaTipo"></select></div>
+          <div class="field"><label for="cajaCliente">Cliente</label><input id="cajaCliente" list="listaClientes" placeholder="Illusion"><datalist id="listaClientes"></datalist></div>
+          <div class="field"><label for="cajaDestino">Destino</label><input id="cajaDestino" placeholder="Quito, Miami, finca..."></div>
+          <div class="field"><label for="cajaResponsable">Responsable</label><input id="cajaResponsable" placeholder="Quien arma"></div>
+          <div class="field"><label for="cajaObservaciones">Observaciones</label><input id="cajaObservaciones" placeholder="Opcional"></div>
+        </div>
+
+        <div class="section-heading" style="margin-top:18px"><div><h3>Agregar al interior</h3><p>Escribe bunches de 10 tallos, o los tallos exactos si es un bunch incompleto.</p></div></div>
+        <div class="form-grid caja-linea-form">
+          <div class="field"><label for="lineaVariedad">Variedad</label><select id="lineaVariedad"></select></div>
+          <div class="field"><label for="lineaMedida">Medida</label><select id="lineaMedida"></select></div>
+          <div class="field"><label for="lineaCategoria">Categoria</label><select id="lineaCategoria"><option value="">Sin categoria</option><option value="A">A</option><option value="B">B</option></select></div>
+          <div class="field"><label for="lineaBunches">Bunches</label><input id="lineaBunches" type="number" min="0" step="1" placeholder="0"></div>
+          <div class="field"><label for="lineaTallos">o tallos exactos</label><input id="lineaTallos" type="number" min="0" step="1" placeholder="0"></div>
+          <div class="field" style="justify-content:flex-end"><button class="btn primary" id="agregarLineaBtn" type="button">Agregar a la caja</button></div>
+        </div>
+        <div class="input-row-note" id="lineaAviso"></div>
+
+        <div class="caja-resumen">
+          <div class="caja-resumen-barra">
+            <div id="cajaOcupacion"></div>
+            <div class="caja-resumen-texto"><strong id="cajaOcupacionTexto">0% de una caja</strong></div>
+            <div class="celda-nota" id="cajaCupo"></div>
+          </div>
+          <div class="caja-resumen-cifras">
+            <div><span class="label">Tallos</span><strong id="cajaTallos">0</strong></div>
+            <div><span class="label">Bunches</span><strong id="cajaBunches">0</strong></div>
+          </div>
+        </div>
+
+        <div id="cajaAvisos"></div>
+
+        <div class="table-wrap"><table><thead><tr><th>Variedad</th><th>Medida</th><th>Cat.</th><th>Bunches</th><th>Tallos</th><th>Capacidad caja</th><th>% caja</th><th></th></tr></thead><tbody id="lineasBody"></tbody></table></div>
+
+        <div class="table-tools" style="margin-top:14px"><button class="btn primary" id="guardarCajaBtn" type="button" disabled>Guardar caja</button></div>
+      </section>
+
+      <section class="card panel">
+        <div class="section-heading"><div><h3>Capacidad de cada caja</h3><p>Tallos que entran segun la medida. Se lee de la hoja TIPOS_CAJA: para agregar un tipo nuevo, agregalo ahi.</p></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Tipo</th><th>Nombre</th><th>Medidas (cm)</th><th>70 cm</th><th>60 cm</th><th>55 cm</th><th>50 cm</th></tr></thead><tbody id="capacidadesBody"></tbody></table></div>
+      </section>
+
+      <section class="card panel">
+        <div class="section-heading"><div><h3>Disponible para empacar</h3><p>Lo que hay en camara menos lo que ya esta dentro de una caja armada. Armar una caja no descuenta el cuarto frio: eso lo sigue haciendo la venta.</p></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Variedad</th><th>Medida</th><th>En cuarto frio</th><th>Ya empacado</th><th>Sin empacar</th><th>Equivale a</th></tr></thead><tbody id="disponibleBody"></tbody></table></div>
+      </section>
+
+      <section class="card panel filters-panel">
+        <div class="section-heading"><div><h3>Cajas armadas</h3><p>Cada fila es una caja fisica, con lo que lleva adentro.</p></div></div>
+        <div class="form-grid dashboard-filters">
+          <div class="field"><label for="filtroDesde">Desde</label><input id="filtroDesde" type="date"></div>
+          <div class="field"><label for="filtroHasta">Hasta</label><input id="filtroHasta" type="date"></div>
+          <div class="field"><label for="filtroCliente">Cliente</label><input id="filtroCliente" placeholder="Todos"></div>
+          <div class="field"><label for="filtroTipo">Tipo de caja</label><select id="filtroTipo"></select></div>
+          <label class="checkline"><input id="filtroAnuladas" type="checkbox"> Ver anuladas</label>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>Caja</th><th>Fecha</th><th>Tipo</th><th>Cliente</th><th>Destino</th><th>Contenido</th><th>Bunches</th><th>Tallos</th><th>% caja</th><th>Estado</th><th></th></tr></thead><tbody id="cajasBody"></tbody></table></div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>
