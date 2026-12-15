@@ -8,13 +8,14 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilos.css?v=20261215-cajas2">
+  <link rel="stylesheet" href="css/estilos.css?v=20261215-guia">
   <script src="data/local-data.js?v=20260616-postcosecha"></script>
-  <script src="js/config.js?v=20261215-cajas2"></script>
-  <script src="js/auth.js?v=20261215-cajas2"></script>
-  <script src="js/permisos.js?v=20261215-cajas2"></script>
-  <script src="js/nav.js?v=20261215-cajas2"></script>
-  <script src="js/armado-cajas.js?v=20261215-cajas2" defer></script>
+  <script src="js/config.js?v=20261215-guia"></script>
+  <script src="js/auth.js?v=20261215-guia"></script>
+  <script src="js/permisos.js?v=20261215-guia"></script>
+  <script src="js/nav.js?v=20261215-guia"></script>
+  <script src="js/guia-remision.js?v=20261215-guia" defer></script>
+  <script src="js/armado-cajas.js?v=20261215-guia" defer></script>
 </head>
 <body data-module="armado-cajas" class="module-page module-boxes">
   <div class="shell">
@@ -101,6 +102,51 @@
       <section class="card panel">
         <div class="section-heading"><div><h3>Disponible para empacar</h3><p>Lo que hay en camara menos lo que ya esta dentro de una caja armada. Armar una caja no descuenta el cuarto frio: eso lo sigue haciendo la venta.</p></div></div>
         <div class="table-wrap"><table><thead><tr><th>Variedad</th><th>Medida</th><th>En cuarto frio</th><th>Ya empacado</th><th>Sin empacar</th><th>Equivale a</th></tr></thead><tbody id="disponibleBody"></tbody></table></div>
+      </section>
+
+
+      <section class="print-report" id="guiaPrintReport" aria-label="Guia de remision imprimible"></section>
+
+      <section class="card panel" id="panelGuia">
+        <div class="section-heading"><div><h3>Guia de remision</h3><p>Junta las cajas armadas en un viaje e imprime la guia con el contenido caja por caja.</p></div></div>
+
+        <details class="guia-empresa" data-permission-group="gerencia">
+          <summary>Datos de la finca y del transporte (se llenan una sola vez)</summary>
+          <div class="form-grid" id="empresaGrid"></div>
+          <div class="table-tools"><button class="btn" id="guardarEmpresaBtn" type="button">Guardar datos fijos</button><span class="input-row-note" id="empresaAviso"></span></div>
+        </details>
+
+        <div class="form-grid">
+          <div class="field"><label for="guiaNumero">Numero de guia</label><input id="guiaNumero" placeholder="001-001-000000001"></div>
+          <div class="field"><label for="guiaFechaEmision">Fecha de emision</label><input id="guiaFechaEmision" type="date"></div>
+          <div class="field"><label for="guiaFechaInicio">Inicio del traslado</label><input id="guiaFechaInicio" type="date"></div>
+          <div class="field"><label for="guiaFechaFin">Fin del traslado</label><input id="guiaFechaFin" type="date"></div>
+          <div class="field"><label for="guiaCliente">Destinatario</label><input id="guiaCliente" list="guiaClientesLista" placeholder="A quien se le entrega"><datalist id="guiaClientesLista"></datalist></div>
+          <div class="field"><label for="guiaDestinatarioRuc">RUC / cedula</label><input id="guiaDestinatarioRuc" placeholder="Del destinatario"></div>
+          <div class="field"><label for="guiaDestinatarioDireccion">Direccion del destinatario</label><input id="guiaDestinatarioDireccion"></div>
+          <div class="field"><label for="guiaMotivo">Motivo del traslado</label><select id="guiaMotivo"></select></div>
+          <div class="field"><label for="guiaPartida">Punto de partida</label><input id="guiaPartida"></div>
+          <div class="field"><label for="guiaLlegada">Punto de llegada</label><input id="guiaLlegada"></div>
+          <div class="field"><label for="guiaTransportista">Transportista</label><input id="guiaTransportista"></div>
+          <div class="field"><label for="guiaTransportistaRuc">RUC / cedula transportista</label><input id="guiaTransportistaRuc"></div>
+          <div class="field"><label for="guiaPlaca">Placa</label><input id="guiaPlaca" placeholder="ABC-1234"></div>
+          <div class="field"><label for="guiaSustento">Factura de sustento</label><input id="guiaSustento" placeholder="001-100-000000097"></div>
+          <div class="field"><label for="guiaObservaciones">Observaciones</label><input id="guiaObservaciones"></div>
+        </div>
+        <div class="input-row-note" id="guiaAviso"></div>
+
+        <div class="section-heading" style="margin-top:14px"><div><h3>Cajas que salen en este viaje</h3><p>Solo aparecen las cajas armadas que todavia no entraron en ninguna guia.</p></div><div class="field" style="min-width:220px"><label for="guiaFiltroCajas">Ver cajas de</label><select id="guiaFiltroCajas"></select></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Caja</th><th>Fecha</th><th>Tipo</th><th>Cliente</th><th>Contenido</th><th>Bunches</th><th>Tallos</th></tr></thead><tbody id="guiaCajasBody"></tbody></table></div>
+
+        <div class="caja-resumen">
+          <div class="caja-resumen-barra"><strong id="guiaResumen">Marca las cajas que salen en este viaje.</strong></div>
+          <button class="btn primary" id="generarGuiaBtn" type="button" disabled>Generar guia e imprimir</button>
+        </div>
+      </section>
+
+      <section class="card panel">
+        <div class="section-heading"><div><h3>Guias emitidas</h3><p>Historial de despachos. Puedes reimprimir cualquiera.</p></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Guia</th><th>Fecha</th><th>Destinatario</th><th>Llegada</th><th>Transportista</th><th>Cajas</th><th>Bunches</th><th>Tallos</th><th></th></tr></thead><tbody id="guiasBody"></tbody></table></div>
       </section>
 
       <section class="card panel filters-panel">

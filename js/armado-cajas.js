@@ -326,6 +326,7 @@ async function guardarCaja() {
     CAJAS_DETALLE_ROWS = [...lineas.map(normalizarLineaCaja), ...CAJAS_DETALLE_ROWS];
     limpiarCaja();
     renderCajas();
+    document.dispatchEvent(new CustomEvent('altitud:caja-guardada'));
     setStatus(`Caja ${numero} guardada: ${fmtInt(caja.tallos_total)} tallos en una ${tipo}.`);
   } catch (err) {
     setStatus(`No se pudo guardar la caja: ${err.message}`);
@@ -344,6 +345,7 @@ async function anularCaja(idCaja) {
     await submitRecord(ALTITUD.sheets.cajas, { id_caja: idCaja, estado: 'ANULADA' });
     caja.estado = 'ANULADA';
     renderCajas();
+    document.dispatchEvent(new CustomEvent('altitud:caja-guardada'));
     setStatus(`Caja ${caja.numero_caja} anulada.`);
   } catch (err) {
     setStatus(`No se pudo anular: ${err.message}`);
@@ -449,6 +451,10 @@ function imprimirCajas() {
   const rows = cajasFiltradas().filter(r => r.estado !== 'ANULADA');
   const reporte = $('cajasPrintReport');
   if (!reporte) return;
+  // Las dos hojas imprimibles comparten la misma regla de @media print: si las
+  // dos tienen contenido, salen las dos. Se vacia la otra antes de imprimir.
+  const guia = $('guiaPrintReport');
+  if (guia) guia.innerHTML = '';
   const total = rows.reduce((a, r) => a + r.tallos_total, 0);
   const porTipo = {};
   rows.forEach(r => { porTipo[r.tipo_caja] = (porTipo[r.tipo_caja] || 0) + 1; });
@@ -518,6 +524,10 @@ async function initArmadoCajas() {
   });
   $('lineaBunches')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); agregarLinea(); } });
   $('lineaTallos')?.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); agregarLinea(); } });
+
+  if (typeof initGuiaRemision === 'function') {
+    try { await initGuiaRemision(); } catch (err) { setStatus(`Cajas listas, pero la guia no cargo: ${err.message}`); }
+  }
 }
 
 document.addEventListener('DOMContentLoaded', initArmadoCajas);
