@@ -92,6 +92,79 @@ Listas maestras para evitar escribir nombres diferentes para lo mismo.
 Campos:
 `variedades`, `clientes_cargueras`, `tipos_caja`, `medidas_cm`, `estados_pago`, `estados_pedido`, `siembras`
 
+## Hojas en uso que este documento no cubria
+
+Las de abajo las usa el sistema hoy. Las secciones de mas arriba son la
+recomendacion original de 2026 y varias ya no corresponden: `PEDIDOS`,
+`NACIONAL` y `DESCARTES` no existen en la hoja real, y la seccion `INVENTARIO`
+de arriba describe **flor disponible**, que es otra cosa que el inventario de
+quimicos de aqui abajo. La verdad operativa son los encabezados que declara
+`HEADERS_BY_SHEET` en `apps-script-ventas-vendedores.gs`.
+
+Regla que vale para todas: **la primera columna es el id propio de la fila.**
+El Apps Script la usa para decidir si una escritura crea o actualiza. Una hoja
+que lleva dos columnas `id_` -como `CAJAS_DETALLE`, que lleva `id_linea_caja` e
+`id_caja`- se rompe si el id propio no va primero: la segunda linea encuentra la
+fila de la primera y la pisa.
+
+### TIPOS_CAJA
+Catalogo de cajas. Las capacidades van en **tallos**, no en bunches.
+
+Campos:
+`id_tipo_caja`, `tipo_caja`, `nombre`, `largo_cm`, `ancho_cm`, `alto_cm`, `cap_70`, `cap_60`, `cap_55`, `cap_50`, `estado`, `observaciones`, `creado_en`, `origen`
+
+### CAJAS
+Cabecera de cada caja armada. Una caja puede llevar varias medidas.
+
+Campos:
+`id_caja`, `numero_caja`, `fecha`, `tipo_caja`, `cliente`, `destino`, `tallos_total`, `bunches_total`, `ocupacion_pct`, `detalle`, `id_despacho`, `guia_remision`, `estado`, `responsable`, `observaciones`, `creado_en`, `origen`
+
+### CAJAS_DETALLE
+Que hay dentro de cada caja, una fila por medida.
+
+Campos:
+`id_linea_caja`, `id_caja`, `numero_caja`, `fecha`, `tipo_caja`, `cliente`, `variedad`, `medida_cm`, `categoria`, `bunches`, `tallos`, `estado`, `creado_en`, `origen`
+
+### GUIAS_REMISION
+Despacho de un grupo de cajas. **La guia es la que descarga el cuarto frio**: al
+generarla se escriben las salidas en `VENTAS_VENDEDORES` con precio 0, y el
+precio se pone despues desde Vendedores.
+
+Campos:
+`id_guia`, `numero_guia`, `fecha_emision`, `fecha_inicio_traslado`, `fecha_fin_traslado`, `cliente`, `destinatario_ruc`, `destinatario_direccion`, `punto_partida`, `punto_llegada`, `motivo_traslado`, `transportista`, `transportista_ruc`, `placa`, `documento_sustento`, `ids_cajas`, `total_cajas`, `total_bunches`, `total_tallos`, `estado`, `responsable`, `observaciones`, `creado_en`, `origen`
+
+### ARTICULOS
+Catalogo de quimicos. `contenido` es cuanto trae el envase en unidad base: una
+funda de 1 kg son 1000 gr. `unidad` es siempre `cc` o `gr`.
+
+Campos:
+`id_articulo`, `categoria`, `nombre`, `ingrediente_activo`, `presentacion`, `contenido`, `unidad`, `dosis_sugerida`, `reingreso_horas`, `stock_minimo`, `costo_promedio`, `estado`, `observaciones`, `creado_en`, `origen`
+
+### MOVIMIENTOS_INVENTARIO
+El kardex. **El saldo no se guarda en ninguna parte**: se calcula recorriendo
+estos movimientos en orden, igual que el stock del cuarto frio. Costeo a
+promedio ponderado.
+
+`tipo` entra: `SALDO_INICIAL`, `COMPRA`, `DEVOLUCION`, `AJUSTE_ENTRADA`.
+`tipo` sale: `APLICACION`, `SALIDA`, `MERMA`, `AJUSTE_SALIDA`.
+
+Campos:
+`id_movimiento`, `fecha`, `hora`, `id_articulo`, `articulo`, `categoria`, `tipo`, `cantidad`, `unidad`, `costo_unitario`, `costo_total`, `lote`, `caducidad`, `documento`, `proveedor`, `id_aplicacion`, `responsable`, `motivo`, `estado`, `observaciones`, `creado_en`, `origen`
+
+### APLICACIONES
+Ficha de aplicacion fitosanitaria. Es la unica puerta por la que sale producto
+de bodega para fumigar: al guardarla se escriben las salidas del kardex.
+
+Campos:
+`id_aplicacion`, `numero_aplicacion`, `fecha`, `hora_inicio`, `hora_fin`, `siembra`, `camas`, `variedad`, `objetivo`, `litros_agua`, `equipo`, `aplicador`, `reingreso_horas`, `reingreso_hasta`, `clima`, `total_productos`, `costo_total`, `estado`, `responsable`, `observaciones`, `creado_en`, `origen`
+
+### APLICACIONES_DETALLE
+La mezcla, una fila por producto. `cantidad` es el consumo calculado: la dosis
+por los litros de agua.
+
+Campos:
+`id_linea_aplicacion`, `id_aplicacion`, `numero_aplicacion`, `fecha`, `id_articulo`, `articulo`, `ingrediente_activo`, `categoria`, `dosis`, `dosis_unidad`, `litros_agua`, `cantidad`, `unidad`, `costo_unitario`, `costo_total`, `lote`, `estado`, `creado_en`, `origen`
+
 ## Reglas importantes
 
 - No cambiar los nombres de las pestañas ni de los encabezados.
