@@ -23,11 +23,15 @@ const HEADERS_BY_SHEET = {
   TIPOS_CAJA: ['id_tipo_caja','tipo_caja','nombre','largo_cm','ancho_cm','alto_cm','cap_70','cap_60','cap_55','cap_50','estado','observaciones','creado_en','origen'],
   CAJAS: ['id_caja','numero_caja','fecha','tipo_caja','cliente','destino','tallos_total','bunches_total','ocupacion_pct','detalle','id_despacho','guia_remision','estado','responsable','observaciones','creado_en','origen'],
   CAJAS_DETALLE: ['id_linea_caja','id_caja','numero_caja','fecha','tipo_caja','cliente','variedad','medida_cm','categoria','bunches','tallos','estado','creado_en','origen'],
-  GUIAS_REMISION: ['id_guia','numero_guia','fecha_emision','fecha_inicio_traslado','fecha_fin_traslado','cliente','destinatario_ruc','destinatario_direccion','punto_partida','punto_llegada','motivo_traslado','transportista','transportista_ruc','placa','documento_sustento','ids_cajas','total_cajas','total_bunches','total_tallos','estado','responsable','observaciones','creado_en','origen']
+  GUIAS_REMISION: ['id_guia','numero_guia','fecha_emision','fecha_inicio_traslado','fecha_fin_traslado','cliente','destinatario_ruc','destinatario_direccion','punto_partida','punto_llegada','motivo_traslado','transportista','transportista_ruc','placa','documento_sustento','ids_cajas','total_cajas','total_bunches','total_tallos','estado','responsable','observaciones','creado_en','origen'],
+  ARTICULOS: ['id_articulo','categoria','nombre','ingrediente_activo','presentacion','contenido','unidad','dosis_sugerida','reingreso_horas','stock_minimo','costo_promedio','estado','observaciones','creado_en','origen'],
+  MOVIMIENTOS_INVENTARIO: ['id_movimiento','fecha','hora','id_articulo','articulo','categoria','tipo','cantidad','unidad','costo_unitario','costo_total','lote','caducidad','documento','proveedor','id_aplicacion','responsable','motivo','estado','observaciones','creado_en','origen'],
+  APLICACIONES: ['id_aplicacion','numero_aplicacion','fecha','hora_inicio','hora_fin','siembra','camas','variedad','objetivo','litros_agua','equipo','aplicador','reingreso_horas','reingreso_hasta','clima','total_productos','costo_total','estado','responsable','observaciones','creado_en','origen'],
+  APLICACIONES_DETALLE: ['id_linea_aplicacion','id_aplicacion','numero_aplicacion','fecha','id_articulo','articulo','ingrediente_activo','categoria','dosis','dosis_unidad','litros_agua','cantidad','unidad','costo_unitario','costo_total','lote','estado','creado_en','origen']
 };
 const ROLE_PERMISSIONS = {
   GERENCIA: Object.keys(HEADERS_BY_SHEET),
-  OPERADORA_PRODUCCION: ['PRODUCCION_CAMPO','POSCOSECHA','CONTROL_CALIDAD','RENDIMIENTO_PROCESADORAS','CUARTO_FRIO','CAJAS','CAJAS_DETALLE','GUIAS_REMISION'],
+  OPERADORA_PRODUCCION: ['PRODUCCION_CAMPO','POSCOSECHA','CONTROL_CALIDAD','RENDIMIENTO_PROCESADORAS','CUARTO_FRIO','CAJAS','CAJAS_DETALLE','GUIAS_REMISION','ARTICULOS','MOVIMIENTOS_INVENTARIO','APLICACIONES','APLICACIONES_DETALLE'],
   VENDEDOR: ['VENTAS_VENDEDORES','CLIENTES','CUARTO_FRIO','CAJAS','CAJAS_DETALLE','GUIAS_REMISION'],
   ADMINISTRACION: ['ESTADO_CUENTA','INGRESOS','FACTURAS','PAGOS_CLIENTES','CLIENTES','REPORTES'],
   CLIENTE_STOCK: ['CUARTO_FRIO']
@@ -113,7 +117,7 @@ function doPost(e) {
     if (sheetName === 'POSCOSECHA') {
       sincronizarRendimientoDesdePoscosecha_(record);
     }
-    return json_({ ok: true, sheet: sheetName, id: record.id_control_calidad || record.id_venta || record.id_produccion || record.id_poscosecha || record.id_rendimiento || record.id_cliente || record.id_caja || record.id_linea_caja || record.id_tipo_caja || record.id_guia || '' });
+    return json_({ ok: true, sheet: sheetName, id: record.id_control_calidad || record.id_venta || record.id_produccion || record.id_poscosecha || record.id_rendimiento || record.id_cliente || record.id_caja || record.id_linea_caja || record.id_tipo_caja || record.id_guia || record.id_linea_aplicacion || record.id_aplicacion || record.id_movimiento || record.id_articulo || '' });
   } catch (error) {
     return json_({ ok: false, error: String(error) });
   }
@@ -672,7 +676,7 @@ function canWrite_(role, sheetName) {
 
 
 function findRowById_(sheet, headers, record) {
-  const idFields = ['id_control_calidad','id_produccion','id_poscosecha','id_rendimiento','id_venta','id_cliente','id_movimiento','id_factura','id_pago','id_ingreso','id_linea_caja','id_caja','id_tipo_caja','id_guia'];
+  const idFields = ['id_control_calidad','id_produccion','id_poscosecha','id_rendimiento','id_venta','id_cliente','id_movimiento','id_factura','id_pago','id_ingreso','id_linea_caja','id_caja','id_tipo_caja','id_guia','id_linea_aplicacion','id_aplicacion','id_articulo'];
   // El id propio de la fila es siempre la primera columna de la hoja. Buscarlo
   // por una lista fija se rompe cuando una hoja lleva el id de otra: en
   // CAJAS_DETALLE conviven id_linea_caja e id_caja, y al grabar la segunda

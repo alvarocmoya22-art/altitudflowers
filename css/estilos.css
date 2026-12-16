@@ -1431,10 +1431,10 @@ tbody tr:hover td{
   @page{size:A4 landscape;margin:12mm}
   body{background:#fff!important}
   body *{visibility:hidden!important}
-  #coldPrintReport,#coldPrintReport *,#cajasPrintReport,#cajasPrintReport *,#guiaPrintReport,#guiaPrintReport *{visibility:visible!important}
-  #coldPrintReport,#cajasPrintReport,#guiaPrintReport{display:block!important;position:absolute;inset:0;width:100%;padding:0}
+  #coldPrintReport,#coldPrintReport *,#cajasPrintReport,#cajasPrintReport *,#guiaPrintReport,#guiaPrintReport *,#kardexPrintReport,#kardexPrintReport *,#fichaPrintReport,#fichaPrintReport *{visibility:visible!important}
+  #coldPrintReport,#cajasPrintReport,#guiaPrintReport,#kardexPrintReport,#fichaPrintReport{display:block!important;position:absolute;inset:0;width:100%;padding:0}
   /* Un contenedor vacio no debe reservar pagina: solo imprime el que tiene algo. */
-  #cajasPrintReport:empty,#guiaPrintReport:empty,#coldPrintReport:empty{display:none!important;position:static}
+  #cajasPrintReport:empty,#guiaPrintReport:empty,#coldPrintReport:empty,#kardexPrintReport:empty,#fichaPrintReport:empty{display:none!important;position:static}
   .print-report{display:block!important}
   .sidebar,.module-hero,.kpis,.filters-panel,#alertasStockPanel,.panel:not(.print-section),.main::after{display:none!important}
   .shell,.main{display:block!important;width:100%!important;margin:0!important;padding:0!important}
@@ -1860,9 +1860,11 @@ td .falta{
 .caja-barra.llena span{background:linear-gradient(90deg,#4f8f3f,#28632a)}
 .caja-barra.excede span{background:linear-gradient(90deg,#c9603a,#a83232)}
 /* .notice nace oculto en la hoja base; aqui si se tiene que ver */
-#cajaAvisos .notice{display:block;margin-bottom:10px}
-#cajaAvisos .notice.bad{background:#fbe9e9;border-color:#e6b9b9;color:#8d2929}
-#cajaAvisos .notice.warn{background:#fff7df;border-color:#efd28d;color:#745200}
+/* .notice nace oculto: estas cajas de aviso son las que lo destapan. Agregar un
+   contenedor nuevo sin sumarlo aqui deja el aviso calculado pero invisible. */
+#cajaAvisos .notice,#movAvisos .notice,#mezclaAvisos .notice{display:block;margin-bottom:10px}
+#cajaAvisos .notice.bad,#movAvisos .notice.bad,#mezclaAvisos .notice.bad{background:#fbe9e9;border-color:#e6b9b9;color:#8d2929}
+#cajaAvisos .notice.warn,#movAvisos .notice.warn,#mezclaAvisos .notice.warn{background:#fff7df;border-color:#efd28d;color:#745200}
 
 
 /* Guia de remision: documento imprimible */
@@ -1900,3 +1902,17 @@ td .falta{
   .guia-doc{padding:0}
   .guia-detalle tr{page-break-inside:avoid}
 }
+
+/* Inventario de quimicos */
+.hint{font-weight:500;font-size:.72rem;color:var(--brand-olive);text-transform:none;letter-spacing:0}
+.muted{color:var(--brand-olive);font-size:.8rem}
+.conteo-input{text-align:right}
+.module-inventory .caja-resumen{margin-top:14px}
+#kardexBody td:nth-child(4),#kardexBody td:nth-child(5),#kardexBody td:nth-child(6),
+#kardexBody td:nth-child(7),#kardexBody td:nth-child(8),
+#existenciasBody td:nth-child(5),#existenciasBody td:nth-child(7),#existenciasBody td:nth-child(8),
+#conteoBody td:nth-child(3),#conteoBody td:nth-child(6){text-align:right}
+/* Una entrada y una salida deben distinguirse de un vistazo en el kardex. */
+#kardexBody td:nth-child(4){color:var(--brand-success)}
+#kardexBody td:nth-child(5){color:var(--brand-danger)}
+.aplicacion-linea{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end;margin-bottom:12px}

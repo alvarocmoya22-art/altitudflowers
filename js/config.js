@@ -1,7 +1,7 @@
 const APPS_SCRIPT_ESTADO_CUENTA_URL = '';
 const DRIVE_FOLDER_FACTURAS_ID = '';
 const APPS_SCRIPT_COMPARATIVO_PROYECCION_URL = '';
-window.ALTITUD={sheetId:'1QogpATp_-37gz23PAapTVsNHYNzo3XnnbFxflb0xKYo',appsScriptUrl:'https://script.google.com/macros/s/AKfycby7VHkZunuMMNjHe9dSzZ6ey1x8dRtf8C6GOC_UCCrAYIJRnn1l4IuxMGuS8ubnS-c7lA/exec',estadoCuentaUrl:APPS_SCRIPT_ESTADO_CUENTA_URL,comparativoProyeccionUrl:APPS_SCRIPT_COMPARATIVO_PROYECCION_URL,driveFolderFacturasId:DRIVE_FOLDER_FACTURAS_ID,variedades:['NEW RED','SPRING PEACH','GREEN XL'],medidasComerciales:['70','60','55','50'],tallosPorBunch:10,tallosPorAtadoNacional:20,qualityCutoverDate:'2026-08-20',camasPorSiembra:7,coldRoomStartDate:'2026-10-12',fieldFlowStartDate:'2026-10-12',diasCreditoCliente:45,sheets:{usuarios:'USUARIOS',produccion:'PRODUCCION_CAMPO',poscosecha:'POSCOSECHA',controlCalidad:'CONTROL_CALIDAD',rendimientoProcesadoras:'RENDIMIENTO_PROCESADORAS',cuartoFrio:'CUARTO_FRIO',ventas:'VENTAS_VENDEDORES',estadoCuenta:'ESTADO_CUENTA',ingresos:'INGRESOS',facturas:'FACTURAS',pagosClientes:'PAGOS_CLIENTES',proyeccion:'PROYECCION',proyeccionCosecha:'PROYECCION_COSECHA',comparativoProyeccion:'COMPARATIVO_PROYECCION',clientes:'CLIENTES',vendedores:'VENDEDORES',variedades:'VARIEDADES',precios:'PRECIOS',reportes:'REPORTES',configuracion:'CONFIGURACION',datosWeb:'DATOS_WEB',tiposCaja:'TIPOS_CAJA',cajas:'CAJAS',cajasDetalle:'CAJAS_DETALLE',guias:'GUIAS_REMISION'}};
+window.ALTITUD={sheetId:'1QogpATp_-37gz23PAapTVsNHYNzo3XnnbFxflb0xKYo',appsScriptUrl:'https://script.google.com/macros/s/AKfycby7VHkZunuMMNjHe9dSzZ6ey1x8dRtf8C6GOC_UCCrAYIJRnn1l4IuxMGuS8ubnS-c7lA/exec',estadoCuentaUrl:APPS_SCRIPT_ESTADO_CUENTA_URL,comparativoProyeccionUrl:APPS_SCRIPT_COMPARATIVO_PROYECCION_URL,driveFolderFacturasId:DRIVE_FOLDER_FACTURAS_ID,variedades:['NEW RED','SPRING PEACH','GREEN XL'],medidasComerciales:['70','60','55','50'],tallosPorBunch:10,tallosPorAtadoNacional:20,qualityCutoverDate:'2026-08-20',camasPorSiembra:7,coldRoomStartDate:'2026-10-12',fieldFlowStartDate:'2026-10-12',diasCreditoCliente:45,sheets:{usuarios:'USUARIOS',produccion:'PRODUCCION_CAMPO',poscosecha:'POSCOSECHA',controlCalidad:'CONTROL_CALIDAD',rendimientoProcesadoras:'RENDIMIENTO_PROCESADORAS',cuartoFrio:'CUARTO_FRIO',ventas:'VENTAS_VENDEDORES',estadoCuenta:'ESTADO_CUENTA',ingresos:'INGRESOS',facturas:'FACTURAS',pagosClientes:'PAGOS_CLIENTES',proyeccion:'PROYECCION',proyeccionCosecha:'PROYECCION_COSECHA',comparativoProyeccion:'COMPARATIVO_PROYECCION',clientes:'CLIENTES',vendedores:'VENDEDORES',variedades:'VARIEDADES',precios:'PRECIOS',reportes:'REPORTES',configuracion:'CONFIGURACION',datosWeb:'DATOS_WEB',tiposCaja:'TIPOS_CAJA',cajas:'CAJAS',cajasDetalle:'CAJAS_DETALLE',guias:'GUIAS_REMISION',articulos:'ARTICULOS',movimientosInventario:'MOVIMIENTOS_INVENTARIO',aplicaciones:'APLICACIONES',aplicacionesDetalle:'APLICACIONES_DETALLE'}};
 const $=id=>document.getElementById(id);
 const fmtInt=n=>new Intl.NumberFormat('es-EC',{maximumFractionDigits:0}).format(Number(n)||0);
 const fmtPct=n=>`${((Number(n)||0)*100).toFixed(1).replace('.',',')}%`;
@@ -176,3 +176,139 @@ function getStockForSale(stockData,variedad,medida){const data=stockData?.porVar
 function otherMeasureSuggestions(stockData,variedad,medida){const v=normalizarVariedad(variedad),m=normalizarMedida(medida);return(stockData.porVariedadMedida||[]).filter(r=>r.variedad===v&&r.medida!==m&&r.stockDisponible>0)}
 
 function isOfficialVariety(variedad){return ALTITUD.variedades.includes(normalizarVariedad(variedad))}
+
+// --- Inventario de quimicos: kardex ----------------------------------------
+// Un kardex no guarda el saldo: lo calcula recorriendo los movimientos en orden.
+// Es la misma decision que en el cuarto frio, y por la misma razon: si el saldo
+// viviera en una celda, dos escrituras a la vez lo dejarian mintiendo y nadie se
+// enteraria. Aqui el saldo es siempre una consecuencia de lo que paso.
+const ALTITUD_MOV_ENTRADA=['SALDO_INICIAL','COMPRA','DEVOLUCION','AJUSTE_ENTRADA'];
+const ALTITUD_MOV_SALIDA=['APLICACION','SALIDA','MERMA','AJUSTE_SALIDA'];
+const ALTITUD_MOV_TIPOS=[...ALTITUD_MOV_ENTRADA,...ALTITUD_MOV_SALIDA];
+const ALTITUD_MOV_ETIQUETA={SALDO_INICIAL:'Saldo inicial',COMPRA:'Compra',DEVOLUCION:'Devolucion a bodega',AJUSTE_ENTRADA:'Ajuste por conteo (sobra)',APLICACION:'Aplicacion',SALIDA:'Salida de bodega',MERMA:'Merma',AJUSTE_SALIDA:'Ajuste por conteo (falta)'};
+const ALTITUD_CATEGORIAS_ARTICULO=['FUNGICIDA','INSECTICIDA','FIJADORES','BIOESTIMULANTES'];
+
+function esEntradaInventario(tipo){return ALTITUD_MOV_ENTRADA.includes(text(tipo).toUpperCase())}
+function esSalidaInventario(tipo){return ALTITUD_MOV_SALIDA.includes(text(tipo).toUpperCase())}
+function etiquetaMovimiento(tipo){const t=text(tipo).toUpperCase();return ALTITUD_MOV_ETIQUETA[t]||t||'-'}
+
+function normalizarArticulo(row={}){
+  const unidad=text(row.unidad).toLowerCase()||'cc';
+  return{
+    id_articulo:text(row.id_articulo),
+    categoria:text(row.categoria).toUpperCase(),
+    nombre:text(row.nombre).toUpperCase(),
+    ingrediente_activo:text(row.ingrediente_activo).toUpperCase(),
+    presentacion:text(row.presentacion).toUpperCase(),
+    // Cuanto trae el envase en unidad base: una funda de 1 kg son 1000 gr. Sin
+    // esto habria que comprar "2,5 fundas" en vez de "2500 gr".
+    contenido:asNumber(row.contenido),
+    unidad,
+    dosis_sugerida:text(row.dosis_sugerida),
+    reingreso_horas:asNumber(row.reingreso_horas),
+    stock_minimo:asNumber(row.stock_minimo),
+    estado:text(row.estado).toUpperCase()||'ACTIVO',
+    observaciones:text(row.observaciones),
+    creado_en:text(row.creado_en),
+    origen:text(row.origen)
+  };
+}
+
+function normalizarMovimientoInventario(row={}){
+  const tipo=text(row.tipo).toUpperCase();
+  return{
+    id_movimiento:text(row.id_movimiento),
+    fecha:normalizarFecha(row.fecha),
+    hora:text(row.hora),
+    id_articulo:text(row.id_articulo),
+    articulo:text(row.articulo).toUpperCase(),
+    categoria:text(row.categoria).toUpperCase(),
+    tipo,
+    cantidad:Math.abs(asNumber(row.cantidad)),
+    unidad:text(row.unidad).toLowerCase(),
+    costo_unitario:asNumber(row.costo_unitario),
+    costo_total:asNumber(row.costo_total),
+    lote:text(row.lote),
+    caducidad:normalizarFecha(row.caducidad),
+    documento:text(row.documento),
+    proveedor:text(row.proveedor).toUpperCase(),
+    id_aplicacion:text(row.id_aplicacion),
+    responsable:text(row.responsable).toUpperCase(),
+    motivo:text(row.motivo),
+    estado:text(row.estado).toUpperCase()||'REGISTRADO',
+    observaciones:text(row.observaciones),
+    creado_en:text(row.creado_en),
+    origen:text(row.origen)
+  };
+}
+
+function movimientosVivos(rows){
+  return (rows||[]).map(normalizarMovimientoInventario)
+    .filter(m=>m.id_articulo&&m.cantidad>0&&ALTITUD_MOV_TIPOS.includes(m.tipo)&&!['ANULADO','ELIMINADO'].includes(m.estado))
+    .sort((a,b)=>a.fecha.localeCompare(b.fecha)||text(a.hora).localeCompare(text(b.hora))||text(a.creado_en).localeCompare(text(b.creado_en)));
+}
+
+// Promedio ponderado: cada entrada con precio recalcula el costo al que sale
+// todo lo demas. Lo que ya estaba en bodega sin costo conocido NO diluye el
+// promedio; se revaloriza al precio de esa compra. Si no, un saldo inicial de
+// 100 en cero mas una compra de 200 a 1,35 daria 0,90, que no es el costo de
+// nada. Cuando cargues los costos de apertura esto deja de hacer falta.
+function kardexArticulo(movimientos,idArticulo){
+  const lineas=[];let saldo=0,valor=0,promedio=0;
+  movimientos.filter(m=>m.id_articulo===idArticulo).forEach(m=>{
+    let entra=0,sale=0;
+    if(esEntradaInventario(m.tipo)){
+      const costo=m.costo_unitario||(m.cantidad?m.costo_total/m.cantidad:0);
+      if(costo>0&&valor<=0&&saldo>0)valor=saldo*costo;
+      entra=m.cantidad*costo;
+      saldo+=m.cantidad;valor+=entra;
+    }else{
+      sale=m.cantidad*promedio;
+      saldo-=m.cantidad;valor=Math.max(0,valor-sale);
+    }
+    promedio=saldo>0?valor/saldo:0;
+    if(saldo<=0)valor=0;
+    lineas.push({...m,entra,sale,saldo,promedio,valor});
+  });
+  return{lineas,saldo,promedio,valor};
+}
+
+function saldosInventario(articulos,movimientos){
+  const movs=movimientosVivos(movimientos);
+  return (articulos||[]).map(normalizarArticulo).filter(a=>a.id_articulo).map(a=>{
+    const k=kardexArticulo(movs,a.id_articulo);
+    const envases=a.contenido>0?k.saldo/a.contenido:0;
+    return{...a,saldo:k.saldo,costo_promedio:k.promedio,valor:k.valor,envases,
+      bajo_minimo:a.stock_minimo>0&&k.saldo<a.stock_minimo,
+      agotado:k.saldo<=0,
+      movimientos:k.lineas.length};
+  });
+}
+
+// La dosis se escribe como la dice la etiqueta: "0,4 gr/l", "1 cc/l". De ahi
+// salen el numero y la unidad, y el consumo es dosis por litros de agua.
+function partirDosis(valor){
+  const limpio=text(valor).toLowerCase().replace(/\s+/g,'');
+  const m=limpio.match(/^([\d.,]+)(gr|g|cc|ml)?\/?l?$/);
+  if(!m)return{cantidad:0,unidad:''};
+  return{cantidad:asNumber(m[1]),unidad:(m[2]==='g'?'gr':m[2]==='ml'?'cc':m[2])||''};
+}
+function consumoPorDosis(dosis,litrosAgua){
+  const d=typeof dosis==='object'?dosis:partirDosis(dosis);
+  return Math.round(d.cantidad*asNumber(litrosAgua)*100)/100;
+}
+function envasesATexto(articulo,cantidad){
+  const contenido=asNumber(articulo&&articulo.contenido);
+  if(!contenido)return '';
+  const envases=asNumber(cantidad)/contenido;
+  return `${envases.toLocaleString('es-EC',{maximumFractionDigits:2})} x ${articulo.presentacion}`;
+}
+// El reingreso es la hora a la que se puede volver a entrar al invernadero. De
+// una aplicacion con varios productos manda el mas restrictivo.
+function reingresoHasta(fecha,hora,horas){
+  const h=asNumber(horas);if(!h||!fecha)return '';
+  const base=new Date(`${fecha}T${text(hora)||'06:00'}:00`);
+  if(isNaN(base))return '';
+  base.setHours(base.getHours()+h);
+  return `${base.toISOString().slice(0,10)} ${base.toTimeString().slice(0,5)}`;
+}

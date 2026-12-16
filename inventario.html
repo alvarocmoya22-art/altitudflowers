@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Altitud Flowers | Inventario</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261001">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilos.css?v=20261216-inventario">
+  <script src="data/local-data.js?v=20260616-postcosecha"></script>
+  <script src="js/config.js?v=20261216-inventario"></script>
+  <script src="js/auth.js?v=20261216-inventario"></script>
+  <script src="js/permisos.js?v=20261216-inventario"></script>
+  <script src="js/nav.js?v=20261216-inventario"></script>
+  <script src="js/inventario.js?v=20261216-inventario" defer></script>
+</head>
+<body data-module="inventario" class="module-page module-inventory">
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">Altitud Flowers</div>
+      <div class="brand-sub">Inventario</div>
+      <nav class="nav"></nav>
+      <div class="source">El saldo no se escribe: sale de los movimientos. Costeo a promedio ponderado.</div>
+    </aside>
+
+    <main class="main">
+      <section class="module-hero">
+        <div>
+          <div class="module-eyebrow">Bodega de quimicos</div>
+          <h1>Inventario y kardex</h1>
+          <div class="subtitle">Cada entrada y cada salida queda registrada. El saldo y el costo son una consecuencia de los movimientos, no un numero que alguien escribe.</div>
+        </div>
+        <div class="actions">
+          <button class="btn" id="imprimirKardexBtn" type="button">Imprimir kardex</button>
+          <div class="status" id="status">Cargando...</div>
+        </div>
+      </section>
+
+      <section class="print-report" id="kardexPrintReport"></section>
+
+      <section class="kpis">
+        <div class="card kpi"><div class="label">Productos</div><div class="value" id="kArticulos">-</div><div class="note" id="kArticulosNota">En catalogo</div></div>
+        <div class="card kpi"><div class="label">Valor en bodega</div><div class="value" id="kValor">-</div><div class="note">A costo promedio</div></div>
+        <div class="card kpi"><div class="label">Agotados</div><div class="value" id="kAgotados">-</div><div class="note">Saldo en cero</div></div>
+        <div class="card kpi"><div class="label">Bajo minimo</div><div class="value" id="kBajoMinimo">-</div><div class="note">Hay que reponer</div></div>
+        <div class="card kpi"><div class="label">Movimientos</div><div class="value" id="kMovimientos">-</div><div class="note" id="kMovimientosNota">Registrados</div></div>
+      </section>
+
+      <section class="card panel" id="registrar">
+        <div class="section-heading">
+          <div>
+            <h3>Registrar movimiento</h3>
+            <p>Compra, devolucion a bodega, merma o ajuste por conteo. Las salidas por fumigacion no van aqui: nacen de la ficha de aplicacion.</p>
+          </div>
+        </div>
+        <div class="form-grid" id="movForm">
+          <label>Tipo
+            <select id="movTipo">
+              <option value="COMPRA">Compra</option>
+              <option value="DEVOLUCION">Devolucion a bodega</option>
+              <option value="MERMA">Merma</option>
+              <option value="AJUSTE_ENTRADA">Ajuste por conteo (sobra)</option>
+              <option value="AJUSTE_SALIDA">Ajuste por conteo (falta)</option>
+            </select>
+          </label>
+          <label>Fecha<input type="date" id="movFecha"></label>
+          <label>Producto
+            <select id="movArticulo"></select>
+          </label>
+          <label>Cantidad <span class="hint" id="movUnidadHint"></span>
+            <input type="number" id="movCantidad" step="any" min="0" placeholder="0">
+          </label>
+          <label id="movEnvasesWrap">Envases <span class="hint" id="movEnvasesHint"></span>
+            <input type="number" id="movEnvases" step="any" min="0" placeholder="0">
+          </label>
+          <label id="movCostoWrap">Costo por envase
+            <input type="number" id="movCosto" step="any" min="0" placeholder="0,00">
+          </label>
+          <label id="movProveedorWrap">Proveedor<input type="text" id="movProveedor" placeholder="A quien le compraste"></label>
+          <label id="movDocumentoWrap">Factura / documento<input type="text" id="movDocumento" placeholder="001-001-000001234"></label>
+          <label id="movLoteWrap">Lote<input type="text" id="movLote" placeholder="Lote del envase"></label>
+          <label id="movCaducidadWrap">Caducidad<input type="date" id="movCaducidad"></label>
+          <label id="movMotivoWrap">Motivo<input type="text" id="movMotivo" placeholder="Por que se perdio o se ajusto"></label>
+          <label>Observaciones<input type="text" id="movObservaciones" placeholder="Opcional"></label>
+        </div>
+        <div class="caja-resumen" id="movResumen">
+          <div><span class="label">Saldo actual</span><strong id="movSaldoActual">-</strong></div>
+          <div><span class="label">Este movimiento</span><strong id="movImpacto">-</strong></div>
+          <div><span class="label">Saldo despues</span><strong id="movSaldoDespues">-</strong></div>
+          <div><span class="label">Costo del movimiento</span><strong id="movCostoTotal">-</strong></div>
+        </div>
+        <div id="movAvisos"></div>
+        <div class="actions">
+          <button class="btn primary" id="guardarMovBtn" type="button">Guardar movimiento</button>
+          <button class="btn" id="limpiarMovBtn" type="button">Limpiar</button>
+        </div>
+      </section>
+
+      <section class="card panel" id="existencias">
+        <div class="section-heading">
+          <div>
+            <h3>Existencias</h3>
+            <p>Saldo de cada producto, su costo promedio y a cuantos envases equivale.</p>
+          </div>
+        </div>
+        <div class="filters">
+          <label>Categoria<select id="filtroCategoria"><option value="">Todas</option></select></label>
+          <label>Estado<select id="filtroEstado">
+            <option value="">Todos</option>
+            <option value="CON_STOCK">Con saldo</option>
+            <option value="AGOTADO">Agotados</option>
+            <option value="BAJO_MINIMO">Bajo minimo</option>
+          </select></label>
+          <label>Buscar<input type="search" id="filtroBusqueda" placeholder="Nombre o ingrediente activo"></label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Producto</th><th>Ingrediente activo</th><th>Categoria</th><th>Presentacion</th><th>Saldo</th><th>Envases</th><th>Costo prom.</th><th>Valor</th><th>Estado</th><th>Kardex</th></tr></thead>
+            <tbody id="existenciasBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card panel" id="kardex" hidden>
+        <div class="section-heading">
+          <div>
+            <h3 id="kardexTitulo">Kardex</h3>
+            <p id="kardexSubtitulo">Movimiento por movimiento, con el saldo y el costo promedio recalculados en cada linea.</p>
+          </div>
+          <button class="btn" id="cerrarKardexBtn" type="button">Cerrar</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Fecha</th><th>Movimiento</th><th>Documento</th><th>Entra</th><th>Sale</th><th>Saldo</th><th>Costo prom.</th><th>Valor</th><th>Detalle</th><th></th></tr></thead>
+            <tbody id="kardexBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="card panel" id="conteo">
+        <div class="section-heading">
+          <div>
+            <h3>Conteo fisico</h3>
+            <p>Escribe lo que contaste de verdad en bodega. El sistema calcula la diferencia contra el saldo y la registra como ajuste, sin que tengas que pensar si sobra o falta.</p>
+          </div>
+        </div>
+        <div class="filters">
+          <label>Fecha del conteo<input type="date" id="conteoFecha"></label>
+          <label>Categoria<select id="conteoCategoria"><option value="">Todas</option></select></label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Producto</th><th>Unidad</th><th>Saldo en sistema</th><th>Contado</th><th>Diferencia</th><th>Valor de la diferencia</th></tr></thead>
+            <tbody id="conteoBody"></tbody>
+          </table>
+        </div>
+        <div class="caja-resumen" id="conteoResumen">
+          <div><span class="label">Productos con diferencia</span><strong id="conteoProductos">0</strong></div>
+          <div><span class="label">Faltantes</span><strong id="conteoFaltante">-</strong></div>
+          <div><span class="label">Sobrantes</span><strong id="conteoSobrante">-</strong></div>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="guardarConteoBtn" type="button">Registrar ajustes del conteo</button>
+        </div>
+      </section>
+
+      <section class="card panel" id="movimientos">
+        <div class="section-heading">
+          <div>
+            <h3>Ultimos movimientos</h3>
+            <p>Todo lo que entro y salio de bodega, lo mas reciente primero.</p>
+          </div>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Fecha</th><th>Producto</th><th>Movimiento</th><th>Cantidad</th><th>Costo</th><th>Documento</th><th>Responsable</th><th>Detalle</th><th></th></tr></thead>
+            <tbody id="movimientosBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

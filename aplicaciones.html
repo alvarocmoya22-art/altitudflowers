@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Altitud Flowers | Aplicaciones</title>
+  <link rel="icon" type="image/svg+xml" href="favicon.svg?v=20261001">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/estilos.css?v=20261216-inventario">
+  <script src="data/local-data.js?v=20260616-postcosecha"></script>
+  <script src="js/config.js?v=20261216-inventario"></script>
+  <script src="js/auth.js?v=20261216-inventario"></script>
+  <script src="js/permisos.js?v=20261216-inventario"></script>
+  <script src="js/nav.js?v=20261216-inventario"></script>
+  <script src="js/aplicaciones.js?v=20261216-inventario" defer></script>
+</head>
+<body data-module="aplicaciones" class="module-page module-inventory">
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand">Altitud Flowers</div>
+      <div class="brand-sub">Aplicaciones</div>
+      <nav class="nav"></nav>
+      <div class="source">La ficha descuenta bodega sola. El consumo sale de la dosis por los litros de agua.</div>
+    </aside>
+
+    <main class="main">
+      <section class="module-hero">
+        <div>
+          <div class="module-eyebrow">Fitosanitario</div>
+          <h1>Ficha de aplicacion</h1>
+          <div class="subtitle">Registra la mezcla una vez: el sistema calcula cuanto producto se consume, lo descuenta de bodega y deja constancia de la hora de reingreso.</div>
+        </div>
+        <div class="actions">
+          <button class="btn" id="imprimirFichaBtn" type="button">Imprimir ficha</button>
+          <div class="status" id="status">Cargando...</div>
+        </div>
+      </section>
+
+      <section class="print-report" id="fichaPrintReport"></section>
+
+      <section class="kpis">
+        <div class="card kpi"><div class="label">Aplicaciones</div><div class="value" id="kAplicaciones">-</div><div class="note" id="kAplicacionesNota">Registradas</div></div>
+        <div class="card kpi"><div class="label">Este mes</div><div class="value" id="kMes">-</div><div class="note">Aplicaciones</div></div>
+        <div class="card kpi"><div class="label">Agua usada</div><div class="value" id="kAgua">-</div><div class="note">Litros este mes</div></div>
+        <div class="card kpi"><div class="label">Costo del mes</div><div class="value" id="kCosto">-</div><div class="note">A costo promedio</div></div>
+        <div class="card kpi"><div class="label">Reingreso activo</div><div class="value" id="kReingreso">-</div><div class="note" id="kReingresoNota">Bloques cerrados ahora</div></div>
+      </section>
+
+      <section class="card panel" id="nueva">
+        <div class="section-heading">
+          <div>
+            <h3>Nueva aplicacion</h3>
+            <p>Primero los datos del lote y los litros de agua, despues los productos de la mezcla.</p>
+          </div>
+        </div>
+        <div class="form-grid">
+          <label>Fecha<input type="date" id="apFecha"></label>
+          <label>Hora de inicio<input type="time" id="apHoraInicio"></label>
+          <label>Hora de fin<input type="time" id="apHoraFin"></label>
+          <label>Siembra<input type="text" id="apSiembra" placeholder="Ej. 2"></label>
+          <label>Variedad<select id="apVariedad"></select></label>
+          <label>Objetivo<input type="text" id="apObjetivo" placeholder="Plaga o enfermedad. Ej. BOTRYTIS"></label>
+          <label>Litros de agua<input type="number" id="apLitros" min="0" step="any" placeholder="200"></label>
+          <label>Equipo<input type="text" id="apEquipo" placeholder="Bomba de espalda, estacionaria..."></label>
+          <label>Aplicador<input type="text" id="apAplicador" placeholder="Quien fumigo"></label>
+          <label>Clima<input type="text" id="apClima" placeholder="Nublado, sin viento..."></label>
+          <label class="wide">Observaciones<input type="text" id="apObservaciones" placeholder="Opcional"></label>
+        </div>
+        <div class="field wide">
+          <label>Camas aplicadas</label>
+          <div class="camas-grupo" id="apCamasGrupo"></div>
+          <small class="message" id="apCamasResumen">Marca todas las camas que se aplicaron.</small>
+        </div>
+
+        <div class="section-heading" style="margin-top:18px">
+          <div>
+            <h3>Mezcla</h3>
+            <p>Escribe la dosis como viene en la etiqueta. El consumo se calcula contra los litros de agua.</p>
+          </div>
+        </div>
+        <div class="aplicacion-linea">
+          <label>Producto<select id="mezclaArticulo"></select></label>
+          <label>Dosis <span class="hint" id="mezclaDosisHint"></span><input type="text" id="mezclaDosis" placeholder="0,4 gr/l"></label>
+          <label>Consumo <span class="hint">calculado</span><input type="text" id="mezclaConsumo" readonly></label>
+          <label>Lote<input type="text" id="mezclaLote" placeholder="Opcional"></label>
+          <button class="btn" id="agregarMezclaBtn" type="button">Agregar a la mezcla</button>
+        </div>
+        <div id="mezclaAvisos"></div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Producto</th><th>Ingrediente activo</th><th>Categoria</th><th>Dosis</th><th>Consumo</th><th>Queda en bodega</th><th>Costo</th><th></th></tr></thead>
+            <tbody id="mezclaBody"></tbody>
+          </table>
+        </div>
+        <div class="caja-resumen" id="apResumen">
+          <div><span class="label">Productos</span><strong id="apProductos">0</strong></div>
+          <div><span class="label">Agua</span><strong id="apAgua">-</strong></div>
+          <div><span class="label">Costo de la mezcla</span><strong id="apCosto">-</strong></div>
+          <div><span class="label">Reingreso</span><strong id="apReingreso">-</strong></div>
+        </div>
+        <div class="actions">
+          <button class="btn primary" id="guardarAplicacionBtn" type="button">Guardar y descontar bodega</button>
+          <button class="btn" id="limpiarAplicacionBtn" type="button">Limpiar</button>
+        </div>
+      </section>
+
+      <section class="card panel" id="historial">
+        <div class="section-heading">
+          <div>
+            <h3>Aplicaciones registradas</h3>
+            <p>Que se aplico, donde, contra que y con que mezcla.</p>
+          </div>
+        </div>
+        <div class="filters">
+          <label>Desde<input type="date" id="filtroDesde"></label>
+          <label>Hasta<input type="date" id="filtroHasta"></label>
+          <label>Buscar<input type="search" id="filtroObjetivo" placeholder="Objetivo, producto, siembra"></label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Fecha</th><th>N°</th><th>Siembra / camas</th><th>Variedad</th><th>Objetivo</th><th>Agua</th><th>Mezcla</th><th>Costo</th><th>Reingreso</th><th></th></tr></thead>
+            <tbody id="aplicacionesBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

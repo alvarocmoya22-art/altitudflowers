@@ -5,7 +5,7 @@ const ALTITUD_NAV_GLYPHS={
   'control-calidad':'CC',
   rendimiento:'RE',
   'cuarto-frio':'CF',
-  'armado-cajas':'AC',
+  'armado-cajas':'AC','inventario':'IN','aplicaciones':'AP',
   vendedores:'VE',
   'estado-cuenta':'EC',
   'comparativo-proyeccion':'CP',
