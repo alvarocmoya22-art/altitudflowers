@@ -8,13 +8,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilos.css?v=20261216-catalogo">
+  <link rel="stylesheet" href="css/estilos.css?v=20261216-siembras">
   <script src="data/local-data.js?v=20260616-postcosecha"></script>
-  <script src="js/config.js?v=20261216-catalogo"></script>
-  <script src="js/auth.js?v=20261216-catalogo"></script>
-  <script src="js/permisos.js?v=20261216-catalogo"></script>
-  <script src="js/nav.js?v=20261216-catalogo"></script>
-  <script src="js/aplicaciones.js?v=20261216-catalogo" defer></script>
+  <script src="js/config.js?v=20261216-siembras"></script>
+  <script src="js/auth.js?v=20261216-siembras"></script>
+  <script src="js/permisos.js?v=20261216-siembras"></script>
+  <script src="js/nav.js?v=20261216-siembras"></script>
+  <script src="js/aplicaciones.js?v=20261216-siembras" defer></script>
 </head>
 <body data-module="aplicaciones" class="module-page module-inventory">
   <div class="shell">
@@ -59,7 +59,6 @@
           <label>Fecha<input type="date" id="apFecha"></label>
           <label>Hora de inicio<input type="time" id="apHoraInicio"></label>
           <label>Hora de fin<input type="time" id="apHoraFin"></label>
-          <label>Siembra<input type="text" id="apSiembra" placeholder="Ej. 2"></label>
           <label>Variedad<select id="apVariedad"></select></label>
           <label>Objetivo<input type="text" id="apObjetivo" placeholder="Plaga o enfermedad. Ej. BOTRYTIS"></label>
           <label>Litros de agua<input type="number" id="apLitros" min="0" step="any" placeholder="200"></label>
@@ -69,9 +68,15 @@
           <label class="wide">Observaciones<input type="text" id="apObservaciones" placeholder="Opcional"></label>
         </div>
         <div class="field wide">
-          <label>Camas aplicadas</label>
-          <div class="camas-grupo" id="apCamasGrupo"></div>
-          <small class="message" id="apCamasResumen">Marca todas las camas que se aplicaron.</small>
+          <div class="section-heading" style="margin-bottom:8px">
+            <label style="margin:0">Siembras aplicadas</label>
+            <div class="actions">
+              <button class="btn ghost" type="button" id="apTodasSiembrasBtn">Marcar todas</button>
+              <button class="btn ghost" type="button" id="apNingunaSiembraBtn">Ninguna</button>
+            </div>
+          </div>
+          <div class="camas-grupo" id="apSiembrasGrupo"></div>
+          <small class="message" id="apSiembrasResumen">Marca todas las siembras que se aplicaron.</small>
         </div>
 
         <div class="section-heading" style="margin-top:18px">
@@ -120,7 +125,7 @@
         </div>
         <div class="table-wrap">
           <table>
-            <thead><tr><th>Fecha</th><th>N°</th><th>Siembra / camas</th><th>Variedad</th><th>Objetivo</th><th>Agua</th><th>Mezcla</th><th>Costo</th><th>Reingreso</th><th></th></tr></thead>
+            <thead><tr><th>Fecha</th><th>N°</th><th>Siembras</th><th>Variedad</th><th>Objetivo</th><th>Agua</th><th>Mezcla</th><th>Costo</th><th>Reingreso</th><th></th></tr></thead>
             <tbody id="aplicacionesBody"></tbody>
           </table>
         </div>

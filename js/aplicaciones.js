@@ -24,23 +24,36 @@ function litrosAgua() {
   return asNumber($('apLitros')?.value);
 }
 
-function camasSeleccionadasAp() {
-  return Array.from(document.querySelectorAll('#apCamasGrupo input:checked')).map(i => Number(i.value));
+// Se fumiga por siembra, no cama por cama: la bomba recorre la siembra entera.
+// Por eso aqui se marcan las 14 siembras y no las 7 camas de una sola, que es
+// como estaba y obligaba a registrar una aplicacion por cada siembra.
+function siembrasSeleccionadasAp() {
+  return Array.from(document.querySelectorAll('#apSiembrasGrupo input:checked')).map(i => Number(i.value));
 }
 
-function pintarCamasAp() {
-  const grupo = $('apCamasGrupo');
+function resumenSiembrasAp() {
+  const siembras = siembrasSeleccionadasAp();
+  const total = ALTITUD.totalSiembras || 14;
+  const resumen = $('apSiembrasResumen');
+  if (!resumen) return;
+  if (!siembras.length) resumen.textContent = 'Marca todas las siembras que se aplicaron.';
+  else if (siembras.length === total) resumen.textContent = `Se guardara como toda la finca (${total} siembras)`;
+  else resumen.textContent = `Se guardara como ${formatearSiembras(siembras)} · ${siembras.length} siembra(s)`;
+}
+
+function pintarSiembrasAp() {
+  const grupo = $('apSiembrasGrupo');
   if (!grupo) return;
-  const total = ALTITUD.camasPorSiembra || 7;
+  const total = ALTITUD.totalSiembras || 14;
   grupo.innerHTML = Array.from({ length: total }, (_, i) => i + 1)
-    .map(n => `<label><input type="checkbox" value="${n}"> Cama ${n}</label>`).join('');
-  grupo.addEventListener('change', () => {
-    const camas = camasSeleccionadasAp();
-    const resumen = $('apCamasResumen');
-    if (resumen) resumen.textContent = camas.length
-      ? `Se guardara como ${formatearCamas(camas)}`
-      : 'Marca todas las camas que se aplicaron.';
-  });
+    .map(n => `<label><input type="checkbox" value="${n}"> Siembra ${n}</label>`).join('');
+  grupo.addEventListener('change', resumenSiembrasAp);
+  resumenSiembrasAp();
+}
+
+function marcarSiembrasAp(marcadas) {
+  document.querySelectorAll('#apSiembrasGrupo input').forEach(i => { i.checked = marcadas; });
+  resumenSiembrasAp();
 }
 
 function pintarSelectoresAp() {
@@ -175,9 +188,7 @@ function limpiarAplicacion() {
   AP_BORRADOR_ID = '';
   ['apObjetivo', 'apLitros', 'apObservaciones', 'mezclaDosis', 'mezclaConsumo', 'mezclaLote']
     .forEach(id => { const el = $(id); if (el) el.value = ''; });
-  document.querySelectorAll('#apCamasGrupo input:checked').forEach(i => { i.checked = false; });
-  const resumen = $('apCamasResumen');
-  if (resumen) resumen.textContent = 'Marca todas las camas que se aplicaron.';
+  marcarSiembrasAp(false);
   renderMezcla();
 }
 
@@ -222,8 +233,8 @@ async function guardarAplicacion() {
     fecha,
     hora_inicio: horaInicio,
     hora_fin: horaFin,
-    siembra: text($('apSiembra')?.value),
-    camas: formatearCamas(camasSeleccionadasAp()),
+    siembra: formatearSiembras(siembrasSeleccionadasAp()),
+    camas: '',
     variedad: text($('apVariedad')?.value).toUpperCase(),
     objetivo: text($('apObjetivo')?.value).toUpperCase(),
     litros_agua: litros,
@@ -264,7 +275,7 @@ async function guardarAplicacion() {
         proveedor: '',
         id_aplicacion: idAplicacion,
         responsable: text(usuario.nombre).toUpperCase(),
-        motivo: `${aplicacion.objetivo} · siembra ${aplicacion.siembra || '-'} ${aplicacion.camas || ''} · ${l.dosis} en ${fmtInt(litros)} l`,
+        motivo: `${aplicacion.objetivo} · ${aplicacion.siembra || 'sin siembra'} · ${l.dosis} en ${fmtInt(litros)} l`,
         estado: 'REGISTRADO', observaciones: '',
         creado_en: ahora.toISOString(), origen: 'APLICACION_WEB'
       });
@@ -372,7 +383,7 @@ function renderAplicaciones() {
   renderRows($('aplicacionesBody'), aplicacionesFiltradas(), [
     a => a.fecha,
     a => fmtInt(a.numero_aplicacion),
-    a => [a.siembra ? `S${a.siembra}` : '', a.camas].filter(Boolean).join(' · ') || '-',
+    a => [a.siembra, a.camas].filter(Boolean).join(' · ') || '-',
     a => a.variedad || 'Todas',
     a => a.objetivo,
     a => `${fmtInt(a.litros_agua)} l`,
@@ -410,7 +421,7 @@ function pintarFichaImprimible(aplicacion, lineas) {
     <h2>Ficha de aplicacion fitosanitaria N° ${fmtInt(aplicacion.numero_aplicacion)}</h2>
     <table class="guia-datos"><tbody>
       <tr><th>Fecha</th><td>${aplicacion.fecha}</td><th>Horario</th><td>${aplicacion.hora_inicio || '-'} a ${aplicacion.hora_fin || '-'}</td></tr>
-      <tr><th>Siembra</th><td>${aplicacion.siembra || '-'}</td><th>Camas</th><td>${aplicacion.camas || '-'}</td></tr>
+      <tr><th>Siembras</th><td colspan="3">${[aplicacion.siembra, aplicacion.camas].filter(Boolean).join(' · ') || '-'}</td></tr>
       <tr><th>Variedad</th><td>${aplicacion.variedad || 'Todas'}</td><th>Objetivo</th><td>${aplicacion.objetivo}</td></tr>
       <tr><th>Agua</th><td>${fmtInt(aplicacion.litros_agua)} litros</td><th>Equipo</th><td>${aplicacion.equipo || '-'}</td></tr>
       <tr><th>Aplicador</th><td>${aplicacion.aplicador || '-'}</td><th>Clima</th><td>${aplicacion.clima || '-'}</td></tr>
@@ -456,7 +467,9 @@ async function initAplicaciones() {
   if (!(await ALTITUD_PERMISOS.enforcePagePermission())) return;
   if ($('apFecha')) $('apFecha').value = todayISO();
   if ($('apHoraInicio')) $('apHoraInicio').value = '06:00';
-  pintarCamasAp();
+  pintarSiembrasAp();
+  $('apTodasSiembrasBtn')?.addEventListener('click', () => marcarSiembrasAp(true));
+  $('apNingunaSiembraBtn')?.addEventListener('click', () => marcarSiembrasAp(false));
 
   $('logoutBtn')?.addEventListener('click', () => ALTITUD_AUTH.cerrarSesion());
   $('mezclaArticulo')?.addEventListener('change', pintarDosisSugerida);
