@@ -153,7 +153,65 @@ function datosDeLaGuia() {
   };
 }
 
+// La guia es la que descarga el cuarto frio, no la factura. Al despachar se
+// escribe la salida en VENTAS_VENDEDORES con precio 0: asi la camara deja de
+// contar esa flor el mismo dia que sale el camion, sin tener que inventar un
+// precio que todavia no se conoce. El precio se pone despues, y la factura se
+// engancha desde Estado de Cuenta como con cualquier otro despacho.
+function salidasDeLaGuia(cajas, guia) {
+  const porClave = new Map();
+  cajas.forEach(caja => {
+    lineasDeCaja(caja.id_caja).forEach(linea => {
+      const clave = `${linea.variedad}|${linea.medida_cm}|${linea.categoria}`;
+      if (!porClave.has(clave)) {
+        porClave.set(clave, { variedad: linea.variedad, medida_cm: linea.medida_cm, categoria: linea.categoria, tallos: 0, bunches: 0 });
+      }
+      const acumulado = porClave.get(clave);
+      acumulado.tallos += linea.tallos;
+      acumulado.bunches += linea.bunches;
+    });
+  });
+  const ahora = new Date().toISOString();
+  const sustento = text(guia.documento_sustento);
+  const cajasTexto = `${cajas.length} ${cajas.length === 1 ? 'caja' : 'cajas'}`;
+  return Array.from(porClave.values()).map((linea, i) => ({
+    id_venta: `${guia.id_guia}-V${i + 1}`,
+    fecha: guia.fecha_inicio_traslado || guia.fecha_emision,
+    hora: new Date().toTimeString().slice(0, 5),
+    vendedor: guia.responsable || '',
+    cliente: guia.cliente,
+    variedad: linea.variedad,
+    medida_cm: linea.medida_cm,
+    tipo: 'COMERCIAL',
+    bunches: linea.bunches,
+    tallos: linea.tallos,
+    precio_unitario: 0,
+    total_venta: 0,
+    tipo_caja: cajas[0] ? cajas[0].tipo_caja : '',
+    bunches_por_caja: 0,
+    // El numero real de cajas vive en la guia, que es donde corresponde. Aqui
+    // se deja en 0 para no repartir cajas enteras entre medidas distintas.
+    cajas_enviadas: 0,
+    numero_factura: sustento,
+    estado_facturacion: sustento ? 'FACTURADO' : 'PENDIENTE',
+    facturado_en: sustento ? ahora : '',
+    estado: 'VENDIDO',
+    observaciones: `Salida por guia ${guia.numero_guia || 'sin numero'} · ${cajasTexto}`,
+    creado_en: ahora,
+    origen: 'GUIA_REMISION'
+  }));
+}
+
 let GENERANDO_GUIA = false;
+// Igual que con las cajas: el id se fija una vez y solo se suelta cuando la
+// guia quedo guardada. Si el POST llega pero la respuesta se pierde, reintentar
+// pisa las mismas filas en vez de emitir la guia dos veces.
+let GUIA_BORRADOR_ID = '';
+
+function idBorradorGuia() {
+  if (!GUIA_BORRADOR_ID) GUIA_BORRADOR_ID = `GR-${Date.now()}`;
+  return GUIA_BORRADOR_ID;
+}
 
 async function generarGuia() {
   if (GENERANDO_GUIA) return;
@@ -173,7 +231,7 @@ async function generarGuia() {
   if (boton) boton.disabled = true;
 
   const ahora = new Date();
-  const idGuia = `GR-${Date.now()}`;
+  const idGuia = idBorradorGuia();
   const guia = {
     id_guia: idGuia,
     ...datos,
@@ -189,6 +247,14 @@ async function generarGuia() {
 
   setStatus('Generando guia...');
   try {
+    // Orden a proposito: primero la descarga del cuarto frio, despues la guia y
+    // al final marcar las cajas. Si algo se corta a mitad, las cajas siguen
+    // ARMADA y se puede reintentar: los ids son estables, asi que lo ya escrito
+    // se pisa en vez de duplicarse.
+    const salidas = salidasDeLaGuia(cajas, guia);
+    for (const salida of salidas) {
+      await submitRecord(ALTITUD.sheets.ventas, salida);
+    }
     await submitRecord(ALTITUD.sheets.guias, guia);
     for (const caja of cajas) {
       await submitRecord(ALTITUD.sheets.cajas, {
@@ -199,13 +265,17 @@ async function generarGuia() {
       caja.id_despacho = idGuia;
       caja.guia_remision = datos.numero_guia;
     }
+    GUIA_BORRADOR_ID = '';
     GUIAS_ROWS = [guia, ...GUIAS_ROWS];
     GUIA_SELECCION = new Set();
     pintarGuiaImprimible(guia, cajas);
     renderCajas();
     renderCajasParaGuia();
     renderGuias();
-    setStatus(`Guia lista: ${cajas.length} ${cajas.length === 1 ? 'caja' : 'cajas'} para ${datos.cliente}.`);
+    const avisoPrecio = datos.documento_sustento
+      ? `Quedan con la factura ${datos.documento_sustento}.`
+      : 'Quedan sin precio: ponselo en Vendedores cuando tengas la factura.';
+    setStatus(`Guia lista: ${cajas.length} ${cajas.length === 1 ? 'caja' : 'cajas'} para ${datos.cliente}. Se descargo el cuarto frio. ${avisoPrecio}`);
     window.print();
   } catch (err) {
     setStatus(`No se pudo generar la guia: ${err.message}`);

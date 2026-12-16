@@ -8,11 +8,11 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilos.css?v=20261215-guia" />
+  <link rel="stylesheet" href="css/estilos.css?v=20261216-descarga" />
   <script src="data/local-data.js?v=20260616-postcosecha"></script>
-  <script src="js/config.js?v=20261215-guia"></script>
-  <script src="js/auth.js?v=20261215-guia"></script>
-  <script src="js/vendedores.js?v=20261215-guia" defer></script>
+  <script src="js/config.js?v=20261216-descarga"></script>
+  <script src="js/auth.js?v=20261216-descarga"></script>
+  <script src="js/vendedores.js?v=20261216-descarga" defer></script>
 </head>
 <body data-module="vendedores">
   <section class="login-view" id="loginView">
@@ -85,6 +85,15 @@
             <table>
               <thead><tr><th>Variedad</th><th>Medida</th><th>Aprobado calidad</th><th>Vendido</th><th>Stock disponible</th><th>Estado</th></tr></thead>
               <tbody id="availabilityBody"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="card panel" id="sinPrecio" hidden>
+          <div class="section-heading"><div><h3>Salidas sin precio</h3><p>Flor que ya salio por una guia de remision y todavia no tiene precio. El cuarto frio ya la descargo; falta ponerle el valor para que cuadre con la factura.</p></div></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Fecha</th><th>Cliente</th><th>Variedad</th><th>Medida</th><th>Tallos</th><th>Guia</th><th>Precio por tallo</th><th>Total</th><th></th></tr></thead>
+              <tbody id="sinPrecioBody"></tbody>
             </table>
           </div>
         </section>

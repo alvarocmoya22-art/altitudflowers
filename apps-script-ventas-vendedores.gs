@@ -672,14 +672,29 @@ function canWrite_(role, sheetName) {
 
 
 function findRowById_(sheet, headers, record) {
-  const idFields = ['id_control_calidad','id_produccion','id_poscosecha','id_rendimiento','id_venta','id_cliente','id_movimiento','id_factura','id_pago','id_ingreso','id_caja','id_linea_caja','id_tipo_caja','id_guia'];
+  const idFields = ['id_control_calidad','id_produccion','id_poscosecha','id_rendimiento','id_venta','id_cliente','id_movimiento','id_factura','id_pago','id_ingreso','id_linea_caja','id_caja','id_tipo_caja','id_guia'];
+  // El id propio de la fila es siempre la primera columna de la hoja. Buscarlo
+  // por una lista fija se rompe cuando una hoja lleva el id de otra: en
+  // CAJAS_DETALLE conviven id_linea_caja e id_caja, y al grabar la segunda
+  // medida de una caja se encontraba la fila de la primera y se la pisaba. Esa
+  // caja quedaba con una sola linea de contenido.
+  const propio = String(headers[0] || '');
+  // CONFIGURACION no usa un id_, su llave natural es 'clave'. Sin esto, guardar
+  // dos veces el mismo dato de la finca agregaba una fila nueva cada vez.
+  const esLlavePropia = propio.indexOf('id_') === 0 || propio === 'clave';
+  if (esLlavePropia && record[propio]) {
+    return buscarFilaPorColumna_(sheet, 1, record[propio]);
+  }
   const idField = idFields.find(function(field) { return headers.indexOf(field) >= 0 && record[field]; });
   if (!idField) return -1;
-  const idColumn = headers.indexOf(idField) + 1;
+  return buscarFilaPorColumna_(sheet, headers.indexOf(idField) + 1, record[idField]);
+}
+
+function buscarFilaPorColumna_(sheet, idColumn, idValue) {
   const lastRow = sheet.getLastRow();
   if (lastRow < 2) return -1;
   const values = sheet.getRange(2, idColumn, lastRow - 1, 1).getValues();
-  const wanted = String(record[idField]);
+  const wanted = String(idValue);
   for (let i = 0; i < values.length; i++) {
     if (String(values[i][0]) === wanted) return i + 2;
   }

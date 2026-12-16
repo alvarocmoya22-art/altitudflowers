@@ -14,6 +14,16 @@ let CAJAS_ROWS = [];
 let CAJAS_DETALLE_ROWS = [];
 let CAJAS_STOCK = null;
 let CAJA_LINEAS = [];
+// El id se fija cuando empieza el borrador, no en cada intento de guardado. Si
+// el POST llega al servidor pero la respuesta se pierde ("Failed to fetch"), el
+// reintento pisa la misma fila en vez de crear una caja duplicada. Paso de
+// verdad en la prueba del 16/12: dos filas con el numero 3.
+let CAJA_BORRADOR_ID = '';
+
+function idBorradorCaja() {
+  if (!CAJA_BORRADOR_ID) CAJA_BORRADOR_ID = `CJ-${Date.now()}`;
+  return CAJA_BORRADOR_ID;
+}
 
 /* ---------- normalizacion ---------- */
 
@@ -64,6 +74,14 @@ function cajasVivas() {
   return CAJAS_ROWS.filter(row => row.estado !== 'ANULADA' && row.id_caja);
 }
 
+// Solo las cajas armadas comprometen flor de la camara. Una caja despachada ya
+// salio por una guia, y esa guia escribio la salida en VENTAS, asi que el
+// cuarto frio ya la descontO. Si se siguiera contando aqui se restaria dos
+// veces y el "sin empacar" iria quedando corto despacho tras despacho.
+function cajasQueComprometenStock() {
+  return CAJAS_ROWS.filter(row => row.estado === 'ARMADA' && row.id_caja);
+}
+
 function lineasDeCaja(idCaja) {
   return CAJAS_DETALLE_ROWS.filter(row => row.id_caja === idCaja);
 }
@@ -72,7 +90,7 @@ function lineasDeCaja(idCaja) {
 
 // Tallos ya comprometidos en cajas que todavia no se venden, por variedad+medida.
 function empacadoPorKey() {
-  const vivas = new Set(cajasVivas().map(row => row.id_caja));
+  const vivas = new Set(cajasQueComprometenStock().map(row => row.id_caja));
   const map = {};
   CAJAS_DETALLE_ROWS.forEach(row => {
     if (!vivas.has(row.id_caja)) return;
@@ -85,7 +103,7 @@ function empacadoPorKey() {
 function disponibleParaEmpacar(variedad, medida, excluirCaja = '') {
   const stock = CAJAS_STOCK ? getStockForSale(CAJAS_STOCK, variedad, medida).stockDisponible : 0;
   const key = stockKey(variedad, medida);
-  const vivas = new Set(cajasVivas().filter(row => row.id_caja !== excluirCaja).map(row => row.id_caja));
+  const vivas = new Set(cajasQueComprometenStock().filter(row => row.id_caja !== excluirCaja).map(row => row.id_caja));
   let empacado = 0;
   CAJAS_DETALLE_ROWS.forEach(row => {
     if (!vivas.has(row.id_caja)) return;
@@ -182,6 +200,7 @@ function quitarLinea(indice) {
 
 function limpiarCaja() {
   CAJA_LINEAS = [];
+  CAJA_BORRADOR_ID = '';
   $('cajaObservaciones').value = '';
   $('lineaAviso').textContent = '';
   pintarCajaEnArmado();
@@ -272,7 +291,7 @@ async function guardarCaja() {
   if (boton) boton.disabled = true;
 
   const ahora = new Date();
-  const idCaja = `CJ-${Date.now()}`;
+  const idCaja = idBorradorCaja();
   const numero = siguienteNumeroCaja();
   const fecha = $('cajaFecha').value || todayISO();
   const cliente = text($('cajaCliente').value);
@@ -299,8 +318,10 @@ async function guardarCaja() {
     origen: 'ARMADO_CAJAS_WEB'
   };
 
+  // Las lineas cuelgan del id de la caja por la misma razon: un reintento tiene
+  // que pisar las mismas filas, no agregar el contenido dos veces.
   const lineas = CAJA_LINEAS.map((l, i) => ({
-    id_linea_caja: `CJL-${Date.now()}-${i}`,
+    id_linea_caja: `${idCaja}-L${i + 1}`,
     id_caja: idCaja,
     numero_caja: numero,
     fecha,

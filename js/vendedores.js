@@ -26,6 +26,58 @@ function allSalesForDetail() {
   return [...salesRows, ...pendingSalesRows.filter(row => !confirmedIds.has(saleId(row)))];
 }
 
+// Las salidas que creo una guia de remision nacen con precio 0: la flor ya se
+// descargo del cuarto frio, pero el valor se conoce recien cuando llega la
+// factura. Aqui se les pone el precio sin tener que volver a registrar nada.
+function salidasSinPrecio() {
+  return normalizeSales(salesRows)
+    .filter(row => row.tallos > 0 && asNumber(row.precio_unitario) <= 0 && asNumber(row.total_venta) <= 0 && !row.pending)
+    .sort((a, b) => text(b.fecha).localeCompare(text(a.fecha)));
+}
+
+function guiaDeLaSalida(row) {
+  const encontrado = text(row.observaciones).match(/guia\s+([^\s·]+)/i);
+  return encontrado ? encontrado[1] : '-';
+}
+
+function renderSalidasSinPrecio() {
+  const rows = salidasSinPrecio();
+  const panel = $('sinPrecio');
+  if (panel) panel.hidden = !rows.length;
+  renderRows($('sinPrecioBody'), rows, [
+    row => row.fecha,
+    row => row.cliente || '-',
+    row => row.variedad,
+    row => medidaLabel(row.medida_cm),
+    row => fmtInt(row.tallos),
+    row => guiaDeLaSalida(row),
+    row => `<input class="precio-salida" type="number" step="any" min="0" placeholder="0,00" data-precio-id="${row.id_venta}" style="max-width:130px">`,
+    row => `<span data-total-id="${row.id_venta}">${fmtMoney(0)}</span>`,
+    row => `<button class="btn small" type="button" data-guardar-precio="${row.id_venta}">Guardar precio</button>`
+  ], 'No hay salidas sin precio.');
+}
+
+async function guardarPrecioSalida(idVenta) {
+  const entrada = document.querySelector(`[data-precio-id="${idVenta}"]`);
+  const precio = asNumber(entrada ? entrada.value : 0);
+  const fila = salesRows.find(row => text(row.id_venta) === idVenta);
+  if (!fila) return;
+  if (precio <= 0) { setStatus('Escribe un precio mayor a cero.'); return; }
+  const tallos = asNumber(fila.tallos);
+  const total = Math.round(tallos * precio * 100) / 100;
+  setStatus('Guardando precio...');
+  try {
+    await submitRecord(ALTITUD.sheets.ventas, { id_venta: idVenta, precio_unitario: precio, total_venta: total });
+    fila.precio_unitario = precio;
+    fila.total_venta = total;
+    renderSalesDetail();
+    renderSalidasSinPrecio();
+    setStatus(`Precio guardado: ${fmtInt(tallos)} tallos a ${precio} = ${fmtMoney(total)}.`);
+  } catch (err) {
+    setStatus(`No se pudo guardar el precio: ${err.message}`);
+  }
+}
+
 function renderSalesDetail() {
   const rows = normalizeSales(allSalesForDetail())
     .filter(row => ALTITUD.variedades.includes(row.variedad))
@@ -204,6 +256,7 @@ function renderVendedores() {
   syncSalePacking();
   updatePreview();
   renderSalesDetail();
+  renderSalidasSinPrecio();
 }
 
 function reconcilePendingSales() {
@@ -350,6 +403,20 @@ async function initVendedores() {
     updatePreview();
   });
 
+  $('sinPrecioBody')?.addEventListener('click', event => {
+    const boton = event.target.closest('[data-guardar-precio]');
+    if (boton) guardarPrecioSalida(boton.dataset.guardarPrecio);
+  });
+  // El total se actualiza mientras escribe, para ver si cuadra con la factura
+  // antes de guardar.
+  $('sinPrecioBody')?.addEventListener('input', event => {
+    const entrada = event.target.closest('[data-precio-id]');
+    if (!entrada) return;
+    const id = entrada.dataset.precioId;
+    const fila = salesRows.find(row => text(row.id_venta) === id);
+    const destino = document.querySelector(`[data-total-id="${id}"]`);
+    if (fila && destino) destino.textContent = fmtMoney(asNumber(fila.tallos) * asNumber(entrada.value));
+  });
   $('salesBody')?.addEventListener('click', async event => {
     const retryButton = event.target.closest('[data-retry-sale]');
     if (retryButton) {
@@ -411,6 +478,7 @@ async function initVendedores() {
     pendingSalesRows.push(record);
     savePendingSales(pendingSalesRows);
     renderSalesDetail();
+    renderSalidasSinPrecio();
     const saved = await sendPendingSale(record);
     if (saved) {
       $('saleForm').reset();
