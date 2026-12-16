@@ -46,7 +46,7 @@ function pintarSelectArticulos() {
     select.innerHTML = opciones;
     if (previo && SALDOS.some(a => a.id_articulo === previo)) select.value = previo;
   }
-  [['filtroCategoria', 'Todas'], ['conteoCategoria', 'Todas']].forEach(([id, etiqueta]) => {
+  [['filtroCategoria', 'Todas'], ['conteoCategoria', 'Todas'], ['catalogoCategoria', 'Todas']].forEach(([id, etiqueta]) => {
     const el = $(id);
     if (!el) return;
     const previo = el.value;
@@ -202,6 +202,224 @@ async function anularMovimiento(idMovimiento) {
     setStatus(`Movimiento anulado. El saldo de ${mov.articulo} se recalculo.`);
   } catch (err) {
     setStatus(`No se pudo anular: ${err.message}`);
+  }
+}
+
+// --- Catalogo editable -----------------------------------------------------
+// La dosis y el reingreso se escriben una vez aqui y de ahi salen en cada ficha
+// de aplicacion. Los cambios se juntan en CATALOGO_EDITADO y se mandan de una
+// sola vez: escribir contra el Apps Script tarda segundos, y hacerlo por cada
+// tecla dejaria la pantalla inservible.
+let CATALOGO_EDITADO = {};
+let GUARDANDO_CATALOGO = false;
+let GUARDANDO_PRODUCTO = false;
+
+const CATALOGO_CAMPOS = ['dosis_sugerida', 'reingreso_horas', 'stock_minimo', 'estado'];
+
+function valorCatalogo(art, campo) {
+  const cambio = CATALOGO_EDITADO[art.id_articulo];
+  if (cambio && campo in cambio) return cambio[campo];
+  return art[campo] ?? '';
+}
+
+function hayCambiosCatalogo() {
+  return Object.keys(CATALOGO_EDITADO).length > 0;
+}
+
+function anotarCambioCatalogo(idArticulo, campo, valor) {
+  const art = articuloPorId(idArticulo);
+  if (!art) return;
+  const original = art[campo] ?? '';
+  const cambios = CATALOGO_EDITADO[idArticulo] || {};
+  // Volver al valor original borra el cambio: asi "3 productos modificados" no
+  // cuenta a alguien que escribio y se arrepintio.
+  if (String(valor) === String(original)) delete cambios[campo];
+  else cambios[campo] = valor;
+  if (Object.keys(cambios).length) CATALOGO_EDITADO[idArticulo] = cambios;
+  else delete CATALOGO_EDITADO[idArticulo];
+  actualizarEstadoCatalogo();
+}
+
+// Una dosis mal escrita no se puede calcular. Se avisa, pero no se bloquea:
+// puede ser un producto que se dosifica por planta y no por litro.
+function dosisInvalidas() {
+  return Object.entries(CATALOGO_EDITADO)
+    .filter(([, c]) => 'dosis_sugerida' in c && text(c.dosis_sugerida) && !partirDosis(c.dosis_sugerida).cantidad)
+    .map(([id]) => articuloPorId(id))
+    .filter(Boolean);
+}
+
+function actualizarEstadoCatalogo() {
+  const n = Object.keys(CATALOGO_EDITADO).length;
+  const estado = $('catalogoEstado');
+  if (estado) estado.textContent = n ? `${n} producto(s) modificado(s) sin guardar` : '';
+  const boton = $('guardarCatalogoBtn');
+  if (boton) boton.disabled = GUARDANDO_CATALOGO || !n;
+  const malas = dosisInvalidas();
+  const avisos = $('catalogoAvisos');
+  if (avisos) avisos.innerHTML = malas.length
+    ? `<div class="notice warn">No se entiende la dosis de ${malas.map(a => a.nombre).join(', ')}. Se guarda igual, pero el consumo no se va a poder calcular. El formato que si se entiende es "0,4 gr/l" o "1 cc/l".</div>`
+    : '';
+}
+
+function catalogoFiltrado() {
+  const cat = text($('catalogoCategoria')?.value);
+  const falta = text($('catalogoFalta')?.value);
+  const busqueda = text($('catalogoBusqueda')?.value).toUpperCase();
+  return SALDOS.filter(a => {
+    if (cat && a.categoria !== cat) return false;
+    if (falta === 'SIN_DOSIS' && text(valorCatalogo(a, 'dosis_sugerida'))) return false;
+    if (falta === 'SIN_REINGRESO' && asNumber(valorCatalogo(a, 'reingreso_horas')) > 0) return false;
+    if (busqueda && !`${a.nombre} ${a.ingrediente_activo}`.includes(busqueda)) return false;
+    return true;
+  });
+}
+
+function renderCatalogo() {
+  renderRows($('catalogoBody'), catalogoFiltrado(), [
+    a => a.nombre,
+    a => a.categoria,
+    a => a.ingrediente_activo || '-',
+    a => a.presentacion ? `${a.presentacion} (${fmtInt(a.contenido)} ${a.unidad})` : '-',
+    a => `<input type="text" value="${valorCatalogo(a, 'dosis_sugerida')}" placeholder="0,4 ${a.unidad}/l" data-cat="${a.id_articulo}" data-campo="dosis_sugerida" style="max-width:130px">`,
+    a => `<input type="number" min="0" value="${valorCatalogo(a, 'reingreso_horas') || ''}" placeholder="-" data-cat="${a.id_articulo}" data-campo="reingreso_horas" style="max-width:90px;text-align:right">`,
+    a => `<input type="number" min="0" step="any" value="${valorCatalogo(a, 'stock_minimo') || ''}" placeholder="-" data-cat="${a.id_articulo}" data-campo="stock_minimo" style="max-width:110px;text-align:right">`,
+    a => `<select data-cat="${a.id_articulo}" data-campo="estado" style="max-width:120px">
+            <option value="ACTIVO"${valorCatalogo(a, 'estado') === 'ACTIVO' ? ' selected' : ''}>Activo</option>
+            <option value="INACTIVO"${valorCatalogo(a, 'estado') === 'INACTIVO' ? ' selected' : ''}>Ya no se usa</option>
+          </select>`
+  ], 'No hay productos que coincidan.');
+  actualizarEstadoCatalogo();
+}
+
+async function guardarCatalogo() {
+  if (GUARDANDO_CATALOGO || !hayCambiosCatalogo()) return;
+  const entradas = Object.entries(CATALOGO_EDITADO);
+  GUARDANDO_CATALOGO = true;
+  const boton = $('guardarCatalogoBtn');
+  if (boton) boton.disabled = true;
+  setStatus(`Guardando ${entradas.length} producto(s)...`);
+  let guardados = 0;
+  try {
+    for (const [idArticulo, cambios] of entradas) {
+      // Solo viajan el id y lo que cambio: el Apps Script actualiza esas
+      // columnas y deja el resto de la fila como estaba.
+      await submitRecord(ALTITUD.sheets.articulos, { id_articulo: idArticulo, ...cambios });
+      const fila = ARTICULOS_ROWS.find(r => text(r.id_articulo) === idArticulo);
+      if (fila) Object.assign(fila, cambios);
+      delete CATALOGO_EDITADO[idArticulo];
+      guardados++;
+    }
+    recalcular();
+    setStatus(`Catalogo actualizado: ${guardados} producto(s).`);
+  } catch (err) {
+    recalcular();
+    setStatus(`Se guardaron ${guardados} de ${entradas.length} y fallo: ${err.message}`);
+  } finally {
+    GUARDANDO_CATALOGO = false;
+    actualizarEstadoCatalogo();
+  }
+}
+
+function descartarCatalogo() {
+  CATALOGO_EDITADO = {};
+  renderCatalogo();
+  setStatus('Cambios del catalogo descartados.');
+}
+
+// Agregar un producto nuevo: sin esto el catalogo quedaria congelado en los 41
+// que vinieron del archivo, y una compra de algo nuevo no se podria registrar.
+function siguienteIdArticulo(categoria) {
+  const prefijos = { FUNGICIDA: 'FUN', INSECTICIDA: 'INS', FIJADORES: 'FIJ', BIOESTIMULANTES: 'BIO' };
+  const pref = prefijos[text(categoria).toUpperCase()] || 'OTR';
+  const usados = SALDOS
+    .map(a => (a.id_articulo.match(new RegExp(`^ART-${pref}-(\\d+)$`)) || [])[1])
+    .filter(Boolean).map(Number);
+  const siguiente = (usados.length ? Math.max(...usados) : 0) + 1;
+  return `ART-${pref}-${String(siguiente).padStart(2, '0')}`;
+}
+
+function pintarAvisosNuevoProducto() {
+  const nombre = text($('nuevoNombre')?.value).toUpperCase();
+  const unidad = text($('nuevoUnidad')?.value);
+  const dosis = text($('nuevoDosis')?.value);
+  const avisos = [];
+  if (nombre && SALDOS.some(a => a.nombre === nombre)) {
+    avisos.push(`<div class="notice bad">${nombre} ya esta en el catalogo. Editalo en la tabla de arriba en vez de agregarlo otra vez.</div>`);
+  }
+  if (dosis && !partirDosis(dosis).cantidad) {
+    avisos.push('<div class="notice warn">No se entiende esa dosis. El formato que si se entiende es "0,4 gr/l".</div>');
+  }
+  const hint = $('nuevoContenidoHint');
+  if (hint) hint.textContent = `en ${unidad}: una presentacion de 1 litro son 1000 cc`;
+  const caja = $('nuevoAvisos');
+  if (caja) caja.innerHTML = avisos.join('');
+  const boton = $('guardarProductoBtn');
+  if (boton) boton.disabled = GUARDANDO_PRODUCTO || !nombre || SALDOS.some(a => a.nombre === nombre);
+}
+
+async function guardarProductoNuevo() {
+  if (GUARDANDO_PRODUCTO) return;
+  const nombre = text($('nuevoNombre')?.value).toUpperCase();
+  const categoria = text($('nuevoCategoria')?.value).toUpperCase();
+  const unidad = text($('nuevoUnidad')?.value);
+  const contenido = asNumber($('nuevoContenido')?.value);
+  if (!nombre) { setStatus('Escribe el nombre del producto.'); return; }
+  if (SALDOS.some(a => a.nombre === nombre)) { setStatus(`${nombre} ya esta en el catalogo.`); return; }
+
+  const idArticulo = siguienteIdArticulo(categoria);
+  const ahora = new Date();
+  const usuario = ALTITUD_PERMISOS.getCurrentUser();
+  const saldo = asNumber($('nuevoSaldo')?.value);
+
+  GUARDANDO_PRODUCTO = true;
+  const boton = $('guardarProductoBtn');
+  if (boton) boton.disabled = true;
+  setStatus(`Agregando ${nombre} al catalogo...`);
+  try {
+    const articulo = {
+      id_articulo: idArticulo,
+      categoria,
+      nombre,
+      ingrediente_activo: text($('nuevoIngrediente')?.value).toUpperCase(),
+      presentacion: text($('nuevoPresentacion')?.value).toUpperCase(),
+      contenido,
+      unidad,
+      dosis_sugerida: text($('nuevoDosis')?.value),
+      reingreso_horas: asNumber($('nuevoReingreso')?.value) || '',
+      stock_minimo: '',
+      costo_promedio: 0,
+      estado: 'ACTIVO',
+      observaciones: '',
+      creado_en: ahora.toISOString(),
+      origen: 'INVENTARIO_WEB'
+    };
+    await submitRecord(ALTITUD.sheets.articulos, articulo);
+    ARTICULOS_ROWS = [...ARTICULOS_ROWS, articulo];
+    if (saldo > 0) {
+      await submitRecord(ALTITUD.sheets.movimientosInventario, {
+        id_movimiento: `MOV-SI-${idArticulo}`,
+        fecha: todayISO(), hora: ahora.toTimeString().slice(0, 5),
+        id_articulo: idArticulo, articulo: nombre, categoria,
+        tipo: 'SALDO_INICIAL', cantidad: saldo, unidad,
+        costo_unitario: 0, costo_total: 0,
+        lote: '', caducidad: '', documento: 'ALTA MANUAL', proveedor: '', id_aplicacion: '',
+        responsable: text(usuario.nombre).toUpperCase(),
+        motivo: 'Saldo que ya habia en bodega al dar de alta el producto',
+        estado: 'REGISTRADO', observaciones: '',
+        creado_en: ahora.toISOString(), origen: 'INVENTARIO_WEB'
+      });
+      MOV_ROWS = [...MOV_ROWS, { id_movimiento: `MOV-SI-${idArticulo}`, fecha: todayISO(), id_articulo: idArticulo, articulo: nombre, categoria, tipo: 'SALDO_INICIAL', cantidad: saldo, unidad, costo_unitario: 0, estado: 'REGISTRADO' }];
+    }
+    ['nuevoNombre', 'nuevoIngrediente', 'nuevoPresentacion', 'nuevoContenido', 'nuevoDosis', 'nuevoReingreso', 'nuevoSaldo']
+      .forEach(id => { const el = $(id); if (el) el.value = ''; });
+    recalcular();
+    setStatus(`${nombre} agregado al catalogo${saldo > 0 ? ` con ${fmtInt(saldo)} ${unidad} de saldo` : ''}.`);
+  } catch (err) {
+    setStatus(`No se pudo agregar el producto: ${err.message}`);
+  } finally {
+    GUARDANDO_PRODUCTO = false;
+    pintarAvisosNuevoProducto();
   }
 }
 
@@ -410,6 +628,7 @@ function recalcular() {
   SALDOS = saldosInventario(ARTICULOS_ROWS, MOV_ROWS);
   renderKpis();
   pintarSelectArticulos();
+  renderCatalogo();
   renderExistencias();
   renderKardex();
   renderMovimientos();
@@ -478,6 +697,29 @@ async function initInventario() {
   ['filtroCategoria', 'filtroEstado', 'filtroBusqueda'].forEach(id =>
     $(id)?.addEventListener('input', renderExistencias));
   $('conteoCategoria')?.addEventListener('change', renderConteo);
+  if ($('nuevoCategoria')) {
+    $('nuevoCategoria').innerHTML = ALTITUD_CATEGORIAS_ARTICULO
+      .map(c => `<option value="${c}">${c}</option>`).join('');
+  }
+  ['catalogoCategoria', 'catalogoFalta', 'catalogoBusqueda'].forEach(id =>
+    $(id)?.addEventListener('input', renderCatalogo));
+  $('guardarCatalogoBtn')?.addEventListener('click', guardarCatalogo);
+  $('descartarCatalogoBtn')?.addEventListener('click', descartarCatalogo);
+  $('guardarProductoBtn')?.addEventListener('click', guardarProductoNuevo);
+  ['nuevoNombre', 'nuevoDosis', 'nuevoUnidad'].forEach(id =>
+    $(id)?.addEventListener('input', pintarAvisosNuevoProducto));
+  $('nuevoUnidad')?.addEventListener('change', pintarAvisosNuevoProducto);
+
+  // Igual que en el conteo: se anota el cambio sin repintar la tabla, porque
+  // repintarla mientras alguien escribe le saca el cursor de la casilla.
+  $('catalogoBody')?.addEventListener('input', event => {
+    const campo = event.target.closest('[data-cat]');
+    if (campo) anotarCambioCatalogo(campo.dataset.cat, campo.dataset.campo, campo.value);
+  });
+  $('catalogoBody')?.addEventListener('change', event => {
+    const campo = event.target.closest('[data-cat]');
+    if (campo && campo.tagName === 'SELECT') anotarCambioCatalogo(campo.dataset.cat, campo.dataset.campo, campo.value);
+  });
   $('guardarConteoBtn')?.addEventListener('click', guardarConteo);
 
   document.addEventListener('click', event => {
@@ -516,7 +758,16 @@ async function initInventario() {
     actualizarResumenConteo();
   });
 
+  // Los cambios del catalogo viven en memoria hasta que se guardan. Si alguien
+  // edita veinte dosis y cierra la pestana, las pierde sin enterarse.
+  window.addEventListener('beforeunload', event => {
+    if (!hayCambiosCatalogo()) return;
+    event.preventDefault();
+    event.returnValue = '';
+  });
+
   pintarCamposPorTipo();
+  pintarAvisosNuevoProducto();
   try {
     await cargarInventario();
   } catch (err) {

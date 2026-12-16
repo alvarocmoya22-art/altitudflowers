@@ -8,13 +8,13 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="css/estilos.css?v=20261216-inventario">
+  <link rel="stylesheet" href="css/estilos.css?v=20261216-catalogo">
   <script src="data/local-data.js?v=20260616-postcosecha"></script>
-  <script src="js/config.js?v=20261216-inventario"></script>
-  <script src="js/auth.js?v=20261216-inventario"></script>
-  <script src="js/permisos.js?v=20261216-inventario"></script>
-  <script src="js/nav.js?v=20261216-inventario"></script>
-  <script src="js/inventario.js?v=20261216-inventario" defer></script>
+  <script src="js/config.js?v=20261216-catalogo"></script>
+  <script src="js/auth.js?v=20261216-catalogo"></script>
+  <script src="js/permisos.js?v=20261216-catalogo"></script>
+  <script src="js/nav.js?v=20261216-catalogo"></script>
+  <script src="js/inventario.js?v=20261216-catalogo" defer></script>
 </head>
 <body data-module="inventario" class="module-page module-inventory">
   <div class="shell">
@@ -96,6 +96,54 @@
           <button class="btn primary" id="guardarMovBtn" type="button">Guardar movimiento</button>
           <button class="btn" id="limpiarMovBtn" type="button">Limpiar</button>
         </div>
+      </section>
+
+      <section class="card panel" id="catalogo">
+        <div class="section-heading">
+          <div>
+            <h3>Catalogo de productos</h3>
+            <p>La dosis y el reingreso se escriben una vez aqui y despues salen solos en cada ficha de aplicacion. El reingreso es cuantas horas hay que esperar antes de volver a entrar al invernadero.</p>
+          </div>
+        </div>
+        <div class="filters">
+          <label>Categoria<select id="catalogoCategoria"><option value="">Todas</option></select></label>
+          <label>Mostrar<select id="catalogoFalta">
+            <option value="">Todos los productos</option>
+            <option value="SIN_DOSIS">Sin dosis cargada</option>
+            <option value="SIN_REINGRESO">Sin reingreso cargado</option>
+          </select></label>
+          <label>Buscar<input type="search" id="catalogoBusqueda" placeholder="Nombre o ingrediente activo"></label>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Producto</th><th>Categoria</th><th>Ingrediente activo</th><th>Envase</th><th>Dosis sugerida</th><th>Reingreso (h)</th><th>Stock minimo</th><th>Estado</th></tr></thead>
+            <tbody id="catalogoBody"></tbody>
+          </table>
+        </div>
+        <div id="catalogoAvisos"></div>
+        <div class="actions">
+          <button class="btn primary" id="guardarCatalogoBtn" type="button" disabled>Guardar cambios</button>
+          <button class="btn" id="descartarCatalogoBtn" type="button">Descartar cambios</button>
+          <div class="status" id="catalogoEstado"></div>
+        </div>
+        <details class="guia-empresa" id="nuevoProductoWrap">
+          <summary>Agregar un producto que no esta en la lista</summary>
+          <div class="form-grid">
+            <label>Nombre<input type="text" id="nuevoNombre" placeholder="Como viene en la etiqueta"></label>
+            <label>Categoria<select id="nuevoCategoria"></select></label>
+            <label>Ingrediente activo<input type="text" id="nuevoIngrediente" placeholder="Opcional"></label>
+            <label>Presentacion<input type="text" id="nuevoPresentacion" placeholder="1LTS, 500GR, 250CC"></label>
+            <label>Contenido del envase <span class="hint" id="nuevoContenidoHint"></span><input type="number" id="nuevoContenido" step="any" min="0" placeholder="1000"></label>
+            <label>Unidad<select id="nuevoUnidad"><option value="cc">cc (liquidos)</option><option value="gr">gr (solidos)</option></select></label>
+            <label>Dosis sugerida<input type="text" id="nuevoDosis" placeholder="0,4 gr/l"></label>
+            <label>Reingreso (horas)<input type="number" id="nuevoReingreso" min="0" placeholder="12"></label>
+            <label>Saldo que ya tienes <span class="hint">opcional</span><input type="number" id="nuevoSaldo" step="any" min="0" placeholder="0"></label>
+          </div>
+          <div id="nuevoAvisos"></div>
+          <div class="actions">
+            <button class="btn primary" id="guardarProductoBtn" type="button">Agregar al catalogo</button>
+          </div>
+        </details>
       </section>
 
       <section class="card panel" id="existencias">

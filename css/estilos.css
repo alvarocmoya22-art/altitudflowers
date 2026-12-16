@@ -1860,11 +1860,12 @@ td .falta{
 .caja-barra.llena span{background:linear-gradient(90deg,#4f8f3f,#28632a)}
 .caja-barra.excede span{background:linear-gradient(90deg,#c9603a,#a83232)}
 /* .notice nace oculto en la hoja base; aqui si se tiene que ver */
-/* .notice nace oculto: estas cajas de aviso son las que lo destapan. Agregar un
-   contenedor nuevo sin sumarlo aqui deja el aviso calculado pero invisible. */
-#cajaAvisos .notice,#movAvisos .notice,#mezclaAvisos .notice{display:block;margin-bottom:10px}
-#cajaAvisos .notice.bad,#movAvisos .notice.bad,#mezclaAvisos .notice.bad{background:#fbe9e9;border-color:#e6b9b9;color:#8d2929}
-#cajaAvisos .notice.warn,#movAvisos .notice.warn,#mezclaAvisos .notice.warn{background:#fff7df;border-color:#efd28d;color:#745200}
+/* .notice nace oculto. Antes habia que listar aqui cada contenedor nuevo, y dos
+   veces se me quedo uno afuera: el aviso se calculaba bien y salia invisible.
+   Ahora la regla la da el nombre: cualquier caja que termine en "Avisos". */
+[id$="Avisos"] .notice{display:block;margin-bottom:10px}
+[id$="Avisos"] .notice.bad{background:#fbe9e9;border-color:#e6b9b9;color:#8d2929}
+[id$="Avisos"] .notice.warn{background:#fff7df;border-color:#efd28d;color:#745200}
 
 
 /* Guia de remision: documento imprimible */
