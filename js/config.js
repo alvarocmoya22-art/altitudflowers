@@ -123,6 +123,23 @@ async function loadAccounts(){try{const rows=await loadSheet('ESTADO_CUENTA');co
 // servidor cree: el rol que vaya aqui es solo informativo.
 function usuarioParaApi(){const base=window.ALTITUD_PERMISOS?ALTITUD_PERMISOS.getCurrentUser():{};return Object.assign({},base,{token:window.ALTITUD_AUTH?ALTITUD_AUTH.token():'',usuario:window.ALTITUD_AUTH&&ALTITUD_AUTH.usuario()?ALTITUD_AUTH.usuario().usuario:''})}
 async function submitRecord(sheetName,record){if(!ALTITUD.appsScriptUrl)throw new Error('Apps Script no configurado');const user=usuarioParaApi();const response=await fetch(ALTITUD.appsScriptUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({sheet:sheetName,record,user})});if(!response.ok)throw new Error(`Apps Script respondio ${response.status}`);const result=await response.json();if(result&&result.ok===false)throw new Error(text(result.error).replace(/^Error:\s*/i,''));return result}
+/* Guarda varias filas de un golpe. Una llamada por fila es lo que dejaba la
+   guia de remision a medias: veintitres viajes seguidos, y el que fallaba se
+   llevaba a todos los que venian detras. Devuelve el detalle fila por fila
+   para que la pantalla pueda decir cual no entro en vez de callarselo. */
+async function submitRecords(sheetName,records){
+  if(!ALTITUD.appsScriptUrl)throw new Error('Apps Script no configurado');
+  if(!records.length)return{ok:true,guardados:0,resultados:[]};
+  const user=usuarioParaApi();
+  const response=await fetch(ALTITUD.appsScriptUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({action:'guardarLote',sheet:sheetName,records,user})});
+  if(!response.ok)throw new Error(`Apps Script respondio ${response.status}`);
+  const result=await response.json();
+  if(result&&result.ok===false)throw new Error(text(result.error).replace(/^Error:\s*/i,''));
+  const fallidas=(result.resultados||[]).filter(r=>!r.ok);
+  if(fallidas.length)throw new Error(`${fallidas.length} de ${records.length} no se guardaron: ${fallidas.map(f=>f.id).join(', ')}`);
+  return result;
+}
+
 function renderRows(tbody,rows,columns,emptyText='Sin registros.'){if(!tbody)return;tbody.innerHTML=rows.length?rows.map(row=>`<tr>${columns.map(col=>`<td>${col(row)}</td>`).join('')}</tr>`).join(''):`<tr><td colspan="${columns.length}">${emptyText}</td></tr>`}
 function setStatus(message){const el=$('status');if(el)el.textContent=message}
 

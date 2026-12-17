@@ -85,6 +85,9 @@ function doPost(e) {
     if (payload.action === 'registrarIngreso') {
       return json_(registrarIngresoFinanzas_(payload.record || {}, payload.user || {}));
     }
+    if (payload.action === 'guardarLote') {
+      return json_(guardarLote_(sheetName, payload.records || [], payload.user || {}));
+    }
     if (payload.action === 'deleteRecord') {
       return json_(deleteRecord_(sheetName, payload.idField, payload.idValue, payload.user || {}));
     }
@@ -120,6 +123,63 @@ function doPost(e) {
     return json_({ ok: true, sheet: sheetName, id: record.id_control_calidad || record.id_venta || record.id_produccion || record.id_poscosecha || record.id_rendimiento || record.id_cliente || record.id_caja || record.id_linea_caja || record.id_tipo_caja || record.id_guia || record.id_linea_aplicacion || record.id_aplicacion || record.id_movimiento || record.id_articulo || '' });
   } catch (error) {
     return json_({ ok: false, error: String(error) });
+  }
+}
+
+/**
+ * Guarda varias filas de una hoja en una sola llamada.
+ *
+ * La guia de remision escribia una fila por envio: once ventas, la guia y once
+ * cajas eran veintitres viajes al servidor, uno detras de otro. Cada viaje
+ * tarda segundos, y si el numero diecinueve fallaba, los cuatro que faltaban
+ * nunca se escribian y la guia quedaba a medias sin que nadie se enterara.
+ * Aqui entra todo junto, bajo un solo candado, y la respuesta dice fila por
+ * fila como le fue, para que la pantalla pueda avisar si alguna no entro.
+ */
+function guardarLote_(sheetName, records, user) {
+  const headers = HEADERS_BY_SHEET[sheetName];
+  if (!headers) throw new Error('Hoja no permitida: ' + sheetName);
+  const role = getRole_(user);
+  if (!canWrite_(role, sheetName)) throw new Error('Rol sin permiso para escribir en ' + sheetName);
+  if (!records.length) return { ok: true, sheet: sheetName, guardados: 0, resultados: [] };
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(30000);
+  try {
+    const sheet = getSheet_(sheetName, headers);
+    const writeHeaders = getWritableHeaders_(sheet, headers);
+    const resultados = [];
+    let guardados = 0;
+    for (let i = 0; i < records.length; i++) {
+      const record = records[i];
+      try {
+        if (sheetName === 'CONTROL_CALIDAD') validarControlCalidad_(record);
+        const existingRow = findRowById_(sheet, writeHeaders, record);
+        if (sheetName === 'POSCOSECHA' && existingRow > 1) {
+          eliminarControlCalidadDePoscosecha_(record.id_poscosecha);
+        }
+        if (existingRow > 1) {
+          const actuales = sheet.getRange(existingRow, 1, 1, writeHeaders.length).getValues()[0];
+          const fila = writeHeaders.map(function(header, j) {
+            return Object.prototype.hasOwnProperty.call(record, header)
+              ? normalizeValue_(record[header])
+              : actuales[j];
+          });
+          sheet.getRange(existingRow, 1, 1, writeHeaders.length).setValues([fila]);
+        } else {
+          sheet.appendRow(writeHeaders.map(function(header) { return normalizeValue_(record[header]); }));
+        }
+        if (sheetName === 'POSCOSECHA') sincronizarRendimientoDesdePoscosecha_(record);
+        resultados.push({ ok: true, id: String(record[writeHeaders[0]] || '') });
+        guardados++;
+      } catch (error) {
+        // Una fila mala no bota a las demas: se anota cual fallo y se sigue.
+        resultados.push({ ok: false, id: String(record[writeHeaders[0]] || ''), error: String(error) });
+      }
+    }
+    return { ok: true, sheet: sheetName, guardados: guardados, total: records.length, resultados: resultados };
+  } finally {
+    lock.releaseLock();
   }
 }
 

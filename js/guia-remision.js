@@ -252,19 +252,21 @@ async function generarGuia() {
     // ARMADA y se puede reintentar: los ids son estables, asi que lo ya escrito
     // se pisa en vez de duplicarse.
     const salidas = salidasDeLaGuia(cajas, guia);
-    for (const salida of salidas) {
-      await submitRecord(ALTITUD.sheets.ventas, salida);
-    }
+    await submitRecords(ALTITUD.sheets.ventas, salidas);
     await submitRecord(ALTITUD.sheets.guias, guia);
-    for (const caja of cajas) {
-      await submitRecord(ALTITUD.sheets.cajas, {
-        id_caja: caja.id_caja, estado: 'DESPACHADA',
-        id_despacho: idGuia, guia_remision: datos.numero_guia
-      });
+    const marcas = cajas.map(caja => ({
+      id_caja: caja.id_caja, estado: 'DESPACHADA',
+      id_despacho: idGuia, guia_remision: datos.numero_guia
+    }));
+    // El servidor contesta fila por fila y submitRecords levanta el error con
+    // los ids que no entraron. No se relee la hoja para comprobar: Google
+    // cachea las lecturas y daria falsas alarmas justo despues de escribir.
+    await submitRecords(ALTITUD.sheets.cajas, marcas);
+    cajas.forEach(caja => {
       caja.estado = 'DESPACHADA';
       caja.id_despacho = idGuia;
       caja.guia_remision = datos.numero_guia;
-    }
+    });
     GUIA_BORRADOR_ID = '';
     GUIAS_ROWS = [guia, ...GUIAS_ROWS];
     GUIA_SELECCION = new Set();

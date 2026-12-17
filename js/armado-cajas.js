@@ -340,9 +340,10 @@ async function guardarCaja() {
   setStatus(`Guardando caja ${numero}...`);
   try {
     await submitRecord(ALTITUD.sheets.cajas, caja);
-    for (const linea of lineas) {
-      await submitRecord(ALTITUD.sheets.cajasDetalle, linea);
-    }
+    // Las medidas van juntas. Una por una, una caja de cuatro medidas eran
+    // cinco viajes al servidor y el que fallaba dejaba la caja con menos flor
+    // de la que dice su cabecera.
+    await submitRecords(ALTITUD.sheets.cajasDetalle, lineas);
     CAJAS_ROWS = [normalizarCaja(caja), ...CAJAS_ROWS];
     CAJAS_DETALLE_ROWS = [...lineas.map(normalizarLineaCaja), ...CAJAS_DETALLE_ROWS];
     limpiarCaja();
