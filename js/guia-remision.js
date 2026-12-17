@@ -306,7 +306,8 @@ function pintarGuiaImprimible(guia, cajas) {
   destino.innerHTML = `
     <div class="guia-doc">
       <div class="guia-head">
-        <div>
+        <div class="guia-emisor">
+          <img class="guia-logo" src="img/logo-altitud.png" alt="Altitud Flowers">
           <h1>${GUIA_CONFIG.empresa_razon_social || 'Altitud Flowers'}</h1>
           <p>RUC: ${GUIA_CONFIG.empresa_ruc || '-'}</p>
           <p>${GUIA_CONFIG.empresa_direccion || ''}</p>

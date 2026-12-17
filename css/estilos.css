@@ -1917,3 +1917,10 @@ td .falta{
 #kardexBody td:nth-child(4){color:var(--brand-success)}
 #kardexBody td:nth-child(5){color:var(--brand-danger)}
 .aplicacion-linea{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));align-items:end;margin-bottom:12px}
+
+/* El logo de la guia. Alto fijo para que no empuje el bloque del numero, y
+   print-color-adjust porque si no el navegador puede "ahorrar tinta" al
+   imprimir y sacarlo desvaido. */
+.guia-logo{height:58px;width:auto;display:block;margin-bottom:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.guia-emisor h1{margin:0 0 2px}
+@media print{.guia-logo{height:52px;margin-bottom:10px}}
